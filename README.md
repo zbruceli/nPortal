@@ -77,6 +77,32 @@ ssh -L 8080:127.0.0.1:8080 you@server
 
 The portal also rejects cross-origin writes, so a malicious web page can't change your settings even when the portal runs on localhost without auth.
 
+### Docker
+
+The image is about 11 MB: a static binary plus CA certificates on `scratch`. It runs as a non-root user and keeps the database in the `/data` volume.
+
+With Docker Compose (requires basic auth, since the port is published):
+
+```bash
+echo 'PORTAL_AUTH=admin:a-strong-password' > .env
+```
+
+```bash
+docker compose up -d
+```
+
+Or with plain Docker:
+
+```bash
+docker build -t nkn-miner-portal .
+```
+
+```bash
+docker run -d --name nkn-miner-portal --restart unless-stopped -p 8080:8080 -e PORTAL_AUTH=admin:a-strong-password -v nkn-portal-data:/data nkn-miner-portal
+```
+
+The image builds for both amd64 and arm64, so it also runs on a Raspberry Pi or an ARM cloud VM. To back up, copy `portal.db` out of the volume, for example with `docker cp nkn-miner-portal:/data/portal.db .`. Stop the container first so the copy is consistent.
+
 ### Cross-compile
 
 ```bash

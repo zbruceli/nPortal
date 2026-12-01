@@ -1,0 +1,21 @@
+# Usage:
+#   echo 'PORTAL_AUTH=admin:a-strong-password' > .env
+#   docker compose up -d
+# Then open http://<host>:8080
+services:
+  portal:
+    build: .
+    image: nkn-miner-portal
+    restart: unless-stopped
+    ports:
+      # Use "127.0.0.1:8080:8080" to keep it local (e.g. behind a reverse proxy).
+      - "8080:8080"
+    environment:
+      # Required: the port is published, so basic auth must be set.
+      PORTAL_AUTH: ${PORTAL_AUTH:?set PORTAL_AUTH=user:password in .env}
+    volumes:
+      - portal-data:/data
+    mem_limit: 128m
+
+volumes:
+  portal-data:

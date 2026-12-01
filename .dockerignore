@@ -1,0 +1,12 @@
+.git
+.claude
+data
+dist
+nkn-miner-portal
+*.db
+*.db-*
+.env
+.env.*
+README.md
+Dockerfile
+docker-compose.yml
