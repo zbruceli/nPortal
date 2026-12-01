@@ -106,9 +106,20 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 /* alerts: neutral card, thin colored edge */
 .alerts{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:10px;margin-bottom:20px;padding:10px 16px}
 .alerts.a-err{border-left-color:var(--err)}
-.alerts .ah{font-weight:600;font-size:13px;margin-bottom:4px}
+.alerts.a-ok{border-left-color:var(--ok)}
+.alerts .ah{font-weight:600;font-size:13px;margin-bottom:4px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.alerts .ah>.muted{font-weight:400;white-space:nowrap}
+.link{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer}
+.link:hover{text-decoration:underline}
 .alerts ul{list-style:none;margin:0;padding:0}
 .alerts li{padding:3px 0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+/* fixed: always two one-line rows, long messages cut with an ellipsis; "open" shows every alert */
+.alerts.fixed{--ar:26px}
+.alerts.fixed .aw{height:calc(var(--ar) * 2);overflow:hidden}
+.alerts.fixed.open .aw{height:auto}
+.alerts.fixed li{height:var(--ar);padding:0;flex-wrap:nowrap;align-items:center;white-space:nowrap}
+.alerts.fixed li>*{flex:none}
+.alerts.fixed li>.muted{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 /* buttons & forms */
 .btn{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);border-radius:8px;padding:7px 14px;font:inherit;font-weight:500;cursor:pointer;white-space:nowrap}

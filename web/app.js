@@ -169,16 +169,32 @@ function renderNetbar(net) {
   ].map((s) => `<span>${s}</span>`).join('');
 }
 
-function alertsBox(alerts) {
-  if (!alerts.length) return '';
-  const errs = alerts.filter((a) => a.level === 'err').length;
-  const warns = alerts.length - errs;
-  const head = [errs ? `${errs} node${errs > 1 ? 's' : ''} unreachable` : '', warns ? `${warns} warning${warns > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-  const items = alerts.map((a) => {
+// Alert bar. On the Dashboard and Nodes pages (fixed) it is always a header plus two rows tall,
+// so the page below never moves: no alerts shows an all-clear message (okRows), more than two
+// shows the two most severe with "+N more" and a Show all button that expands it in place.
+// Node and wallet pages show at most one alert at its natural height (fixed = false).
+const ALERT_ROWS = 2;
+const ALERT_RANK = (a) => (a.level === 'err' ? (a.status === 'unreachable' ? 0 : 1) : 2);
+let alertsOpen = false;
+function alertsBox(alerts, { fixed = true, okRows = null } = {}) {
+  if (!alerts.length) {
+    if (!fixed || !okRows) return '';
+    return `<div class="alerts a-ok fixed" role="status"><div class="ah">All clear</div><div class="aw"><ul>${okRows.map((r) => `<li><span class="muted">${r}</span></li>`).join('')}</ul></div></div>`;
+  }
+  alerts = [...alerts].sort((x, y) => ALERT_RANK(x) - ALERT_RANK(y));
+  const down = alerts.filter((a) => a.status === 'unreachable').length;
+  const errs = alerts.filter((a) => a.level === 'err').length - down;
+  const warns = alerts.length - down - errs;
+  const head = [down ? plural(down, 'node') + ' unreachable' : '', errs ? plural(errs, 'error') : '', warns ? plural(warns, 'warning') : ''].filter(Boolean).join(' · ');
+  const more = fixed && alerts.length > ALERT_ROWS;
+  const open = more && alertsOpen;
+  const shown = more && !open ? alerts.slice(0, ALERT_ROWS) : alerts;
+  const items = shown.map((a) => {
     const link = a.kind === 'node' ? `<a href="#/node/${esc(a.id)}">${esc(a.name)}</a>` : walletLink(a.id, a.name);
     return `<li>${badge(a.status, a.level)} <b>${link}</b> <span class="muted">${esc(a.message || '')}${a.since ? ` · since ${ago(a.since)}` : ''}</span></li>`;
   }).join('');
-  return `<div class="alerts ${errs ? 'a-err' : 'a-warn'}" role="alert"><div class="ah">${head}</div><ul>${items}</ul></div>`;
+  const toggle = more ? `<span class="muted">${open ? '' : `+${alerts.length - ALERT_ROWS} more · `}<button class="link" data-action="alerts-toggle" aria-expanded="${open}">${open ? 'Show less' : 'Show all'}</button></span>` : '';
+  return `<div class="alerts ${down + errs ? 'a-err' : 'a-warn'}${fixed ? ' fixed' : ''}${open ? ' open' : ''}" role="alert"><div class="ah"><span>${head}</span>${toggle}</div><div class="aw"><ul>${items}</ul></div></div>`;
 }
 
 // ---------- sortable tables ----------
@@ -311,6 +327,11 @@ function setupCard(d) {
 }
 
 // ---------- pages ----------
+const plural = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
+const nodesOk = ({ summary: s }) => (s.mining < s.nodes
+  ? `${num(s.mining)} of ${plural(s.nodes, 'node')} mining, no problems found`
+  : `${s.nodes === 1 ? 'Your node is' : `All ${plural(s.nodes, 'node')} are`} mining and in sync with the network`);
+
 async function pageDashboard() {
   const d = await api('GET', '/overview');
   renderNetbar(d.network);
@@ -321,7 +342,7 @@ async function pageDashboard() {
   if (d.wallets.some((w) => w.syncing)) setTimeout(() => { if (!dlg.open && location.hash.replace(/^#\/?/, '') === '') render(true); }, 5000);
   app.innerHTML = `
     ${setup ? setupCard(d) : ''}
-    ${alertsBox(d.alerts)}
+    ${d.nodes.length ? alertsBox(d.alerts, { okRows: [nodesOk(d), `${plural(d.wallets.length, 'wallet')} up to date`] }) : ''}
     <div class="stats four">
       <div class="stat"><div class="k">My Nodes</div><div class="v">${s.mining} <span class="muted small">/ ${s.nodes} mining</span></div><div class="s">${!s.nodes ? 'none added yet' : offline ? `${offline} unreachable` : 'all reachable'}</div></div>
       <div class="stat"><div class="k">My Share of Network</div><div class="v">${share ? share.toFixed(share < 1 ? 3 : 2) + '%' : '0%'}</div><div class="s">of ≈ ${num(net.globalNodes)} global nodes</div></div>
@@ -341,7 +362,7 @@ async function pageDashboard() {
 async function pageNodes() {
   const d = await api('GET', '/overview');
   renderNetbar(d.network);
-  app.innerHTML = `${alertsBox(d.alerts.filter((a) => a.kind === 'node'))}
+  app.innerHTML = `${d.nodes.length ? alertsBox(d.alerts.filter((a) => a.kind === 'node'), { okRows: [nodesOk(d), 'No node has fallen behind or lost its neighbors'] }) : ''}
     <h1>Mining Nodes <span class="sub">${d.summary.mining} mining · ${d.summary.online} online · ${d.summary.nodes} total</span></h1>
     <div class="card"><div class="card-h"><h2>All Nodes</h2><button class="btn sm" data-action="add-node">+ Add Node</button></div>${nodesTable(d.nodes)}</div>`;
 }
@@ -388,7 +409,7 @@ async function pageNode(id) {
     <h1><span class="clip-title" title="${esc(n.display)}">${esc(n.display)}</span> ${badge(n.status, n.level)} <span class="sub mono">${esc(n.host)}:${n.port}</span>
       <span class="sub">${n.region ? `<span class="tag">${esc(n.region)}</span>` : ''}</span>
       <span class="sub"><button class="btn ghost sm" data-action="edit-node" data-id="${esc(n.id)}">Edit</button> <button class="btn ghost sm" data-action="del-node" data-id="${esc(n.id)}" data-back="1">Remove</button></span></h1>
-    ${n.level !== 'ok' && n.message ? alertsBox([{ level: n.level, kind: 'node', id: n.id, name: n.display, status: n.status, message: n.message, since: n.since }]) : ''}
+    ${n.level !== 'ok' && n.message ? alertsBox([{ level: n.level, kind: 'node', id: n.id, name: n.display, status: n.status, message: n.message, since: n.since }], { fixed: false }) : ''}
     <div class="stats">
       <div class="stat"><div class="k">Block Height</div><div class="v">${n.height ? num(n.height) : '—'}</div><div class="s">${n.lag > 0 ? `<span class="${n.lag > 10 ? 'warn-t' : ''}">${num(n.lag)} behind</span>` : n.height ? 'in sync' : '—'} · network ${net.height ? num(net.height) : '—'}</div></div>
       <div class="stat"><div class="k">Relay Throughput</div><div class="v">${num(n.relayRecent || n.relayPerHour)} <span class="muted small">msg/hr</span></div><div class="s">avg ${num(n.relayPerHour)}/hr since start</div></div>
@@ -439,7 +460,7 @@ async function pageWallet(addr) {
   app.innerHTML = `
     <h1><span class="clip-title" title="${esc(w.name || 'Wallet')}">${esc(w.name || 'Wallet')}</span> <span class="sub mono">${esc(w.address)}</span>${copyBtn(w.address)}
       <span class="sub">${scanAddr(w.address)} · <button class="btn ghost sm" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}">Rename</button> <button class="btn ghost sm" data-action="del-wallet" data-id="${esc(w.address)}" data-back="1">Remove</button></span></h1>
-    ${w.error ? alertsBox([{ level: 'warn', kind: 'wallet', id: w.address, name: w.name || 'wallet', status: 'error', message: w.error }]) : ''}
+    ${w.error ? alertsBox([{ level: 'warn', kind: 'wallet', id: w.address, name: w.name || 'wallet', status: 'error', message: w.error }], { fixed: false }) : ''}
     <div class="stats">
       <div class="stat"><div class="k">Balance</div><div class="v">${w.updated ? nkn(w.balance, 4) + ' NKN' : '—'}</div><div class="s">${w.updated ? 'updated ' + ago(w.updated) : w.syncing ? 'syncing…' : '—'}</div></div>
       <div class="stat"><div class="k">Value</div><div class="v">${w.updated ? usdOf(w.balance) : '—'}</div><div class="s">@ ${price ? usd(price) : '—'} / NKN</div></div>
@@ -584,6 +605,7 @@ const actions = {
     onSubmit: async () => { await api('DELETE', '/wallets/' + el.dataset.id); if (el.dataset.back) location.hash = '#/'; },
   }),
   page: (el) => { pages[el.dataset.key] = (pages[el.dataset.key] || 0) + Number(el.dataset.dir); render(true); },
+  'alerts-toggle': () => { alertsOpen = !alertsOpen; render(true); },
   range: (el) => { nodeRange = el.dataset.r; render(true); },
   sort: (el) => {
     const cols = el.dataset.t === 'nodes' ? NODE_COLS : WALLET_COLS;
@@ -618,6 +640,6 @@ $('#refresh').addEventListener('click', async (e) => {
   }
 });
 
-window.addEventListener('hashchange', () => { for (const k in pages) delete pages[k]; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { alertsOpen = false; for (const k in pages) delete pages[k]; render(); window.scrollTo(0, 0); });
 setInterval(() => { if (!document.hidden && !dlg.open) render(true); }, REFRESH_MS);
 render();
