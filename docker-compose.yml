@@ -8,8 +8,8 @@ services:
     image: nportal
     restart: unless-stopped
     ports:
-      # Use "127.0.0.1:8080:8080" to keep it local (e.g. behind a reverse proxy).
-      - "8080:8080"
+      # Host port is PORTAL_PORT (default 8080). Set PORTAL_BIND=127.0.0.1 to keep it local.
+      - "${PORTAL_BIND:-0.0.0.0}:${PORTAL_PORT:-8080}:8080"
     environment:
       # Required: the port is published, so basic auth must be set.
       PORTAL_AUTH: ${PORTAL_AUTH:?set PORTAL_AUTH=user:password in .env}
