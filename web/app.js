@@ -182,27 +182,27 @@ function alertsBox(alerts) {
 }
 
 function nodesTable(nodes, opts = {}) {
-  if (!nodes.length) return `<div class="empty">No mining nodes yet. <a href="#" data-action="add-node">Add your first node</a> by IP address.</div>`;
+  if (!nodes.length) return `<div class="empty"><p>No mining nodes yet. Add them by IP address to see their status here.</p><button class="btn" data-action="add-node">+ Add nodes</button></div>`;
   const full = !opts.compact;
   const down = (n) => n.status === 'unreachable';
   const rows = nodes.map((n) => `<tr>
     <td><a href="#/node/${esc(n.id)}"><b>${esc(n.display)}</b></a><div class="muted small">${esc(n.host)}${n.port !== 30003 ? ':' + n.port : ''}${!full && n.region ? ' · ' + esc(n.region) : ''}</div></td>
-    ${full ? `<td>${n.region ? esc(n.region) : '<span class="muted">—</span>'}</td>` : ''}
-    <td title="${esc(n.message || '')}">${badge(n.status, n.level)}${full && n.level !== 'ok' && n.message ? `<div class="muted small trunc">${esc(n.message)}</div>` : ''}</td>
-    ${full ? `<td class="mono nowrap">${esc(n.version || '—')}</td>` : ''}
-    <td class="num">${n.height ? num(n.height) : '—'}${n.lag > 10 ? `<div class="small warn-t">${num(n.lag)} behind</div>` : ''}</td>
-    <td class="num">${!down(n) && (n.relayRecent || n.relayPerHour) ? num(n.relayRecent || n.relayPerHour) : '—'}</td>
-    <td class="num">${down(n) ? '—' : num(n.neighbors)}</td>
-    <td class="num">${n.uptime && !down(n) ? dur(n.uptime) : '—'}</td>
+    ${full ? `<td class="opt">${n.region ? esc(n.region) : '<span class="muted">—</span>'}</td>` : ''}
+    <td title="${esc(n.message || '')}">${badge(n.status, n.level)}${full && n.level !== 'ok' && n.message ? `<div class="muted small trunc opt">${esc(n.message)}</div>` : ''}</td>
+    <td class="mono nowrap opt">${esc(n.version || '—')}${n.version && lastNet?.version && n.version !== lastNet.version ? '<div class="small warn-t">not latest</div>' : ''}</td>
+    <td class="num opt">${n.height ? num(n.height) : '—'}${n.lag > 10 ? `<div class="small warn-t">${num(n.lag)} behind</div>` : ''}</td>
+    <td class="num opt">${!down(n) && (n.relayRecent || n.relayPerHour) ? num(n.relayRecent || n.relayPerHour) : '—'}</td>
+    <td class="num opt">${down(n) ? '—' : num(n.neighbors)}</td>
+    <td class="num opt">${n.uptime && !down(n) ? dur(n.uptime) : '—'}</td>
     <td class="num">${n.blocks30d ? `${nkn(n.rewards30d)}<div class="muted small">${n.blocks30d} block${n.blocks30d > 1 ? 's' : ''}</div>` : '<span class="muted">—</span>'}</td>
-    <td class="nowrap">${n.lastReward ? ago(n.lastReward) : '<span class="muted">—</span>'}</td>
-    ${full ? `<td class="nowrap right"><button class="icon" data-action="edit-node" data-id="${esc(n.id)}" title="Edit">✎</button><button class="icon del" data-action="del-node" data-id="${esc(n.id)}" title="Remove">✕</button></td>` : ''}
+    <td class="nowrap opt">${n.lastReward ? ago(n.lastReward) : '<span class="muted">—</span>'}</td>
+    ${full ? `<td class="nowrap right opt"><button class="icon" data-action="edit-node" data-id="${esc(n.id)}" title="Edit">✎</button><button class="icon del" data-action="del-node" data-id="${esc(n.id)}" title="Remove">✕</button></td>` : ''}
   </tr>`).join('');
-  return `<div class="tbl"><table><thead><tr><th>Node</th>${full ? '<th>Region</th>' : ''}<th>Status</th>${full ? '<th>Version</th>' : ''}<th class="num">Height</th><th class="num" title="Messages relayed per hour (last hour)">Relay / hr</th><th class="num">Neighbors</th><th class="num">Uptime</th><th class="num">Mined 30d (NKN)</th><th>Last Reward</th>${full ? '<th></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="tbl"><table><thead><tr><th>Node</th>${full ? '<th class="opt">Region</th>' : ''}<th>Status</th><th class="opt">Version</th><th class="num opt">Height</th><th class="num opt" title="Messages relayed per hour (last hour)">Relay / hr</th><th class="num opt">Neighbors</th><th class="num opt">Uptime</th><th class="num">Mined 30d (NKN)</th><th class="opt">Last Reward</th>${full ? '<th class="opt"></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function walletsTable(wallets, compact = false) {
-  if (!wallets.length) return `<div class="empty">No wallets yet. <a href="#" data-action="add-wallet">Add the beneficiary wallet</a> your nodes mine to.</div>`;
+  if (!wallets.length) return `<div class="empty"><p>No wallets yet. Add the wallet your nodes mine to, to see balances and rewards.</p><button class="btn" data-action="add-wallet">+ Add wallet</button></div>`;
   const bal = (w) => (w.updated ? nkn(w.balance, compact ? 2 : 4) + ' <span class="muted small">NKN</span>' : w.syncing ? '<span class="muted">syncing…</span>' : '—');
   const last = (w) => (w.lastReward ? ago(w.lastReward) : w.syncing ? '<span class="muted">syncing…</span>' : '—') + (w.error ? ` <span class="warn-t small" title="${esc(w.error)}">· sync error</span>` : '');
   const rows = wallets.map((w) => `<tr>
@@ -211,24 +211,47 @@ function walletsTable(wallets, compact = false) {
       ? `<td class="num">${bal(w)}<div class="muted small">${w.updated ? usdOf(w.balance) : ''}</div></td>
     <td class="num">${nkn(w.rewards30d)} <span class="muted small">NKN</span><div class="muted small">${num(w.blocks30d)} blocks · ${last(w)}</div></td>`
       : `<td class="num">${bal(w)}</td>
-    <td class="num">${w.updated ? usdOf(w.balance) : '—'}</td>
+    <td class="num opt">${w.updated ? usdOf(w.balance) : '—'}</td>
     <td class="num">${nkn(w.rewards30d)} <span class="muted small">NKN</span></td>
-    <td class="num">${num(w.blocks30d)}</td>
-    <td class="nowrap">${last(w)}</td>`}
-    ${compact ? '' : `<td class="nowrap right"><button class="icon" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}" title="Rename">✎</button><button class="icon del" data-action="del-wallet" data-id="${esc(w.address)}" title="Remove">✕</button></td>`}
+    <td class="num opt">${num(w.blocks30d)}</td>
+    <td class="nowrap opt">${last(w)}</td>`}
+    ${compact ? '' : `<td class="nowrap right opt"><button class="icon" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}" title="Rename">✎</button><button class="icon del" data-action="del-wallet" data-id="${esc(w.address)}" title="Remove">✕</button></td>`}
   </tr>`).join('');
   const head = compact
     ? '<th>Wallet</th><th class="num">Balance</th><th class="num">Mined (30d)</th>'
-    : '<th>Wallet</th><th class="num">Balance</th><th class="num">Value</th><th class="num">Mined (30d)</th><th class="num">Blocks (30d)</th><th>Last Reward</th><th></th>';
+    : '<th>Wallet</th><th class="num">Balance</th><th class="num opt">Value</th><th class="num">Mined 30d</th><th class="num opt">Blocks (30d)</th><th class="opt">Last Reward</th><th class="opt"></th>';
   return `<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-function rewardsFeed(list) {
-  if (!list.length) return `<div class="empty">No mining rewards yet. They appear once a wallet is added.</div>`;
+function rewardsFeed(list, wallets = []) {
+  if (!list.length) {
+    const msg = !wallets.length ? 'No mining rewards yet. They appear once a wallet is added.'
+      : wallets.some((w) => w.syncing) ? 'Loading reward history from the NKN network. This can take a minute.'
+      : 'No mining rewards found for your wallets yet.';
+    return `<div class="empty">${msg}</div>`;
+  }
   return `<ul class="feed">${list.map((r) => `<li>
     <div class="t"><div>Block ${scanBlock(r.h)}</div><div class="muted small">${ago(r.t)}${r.nodeId ? ` · <a href="#/node/${esc(r.nodeId)}">${esc(r.nodeName)}</a>` : ''}</div></div>
     <div class="right nowrap"><b>${nkn(r.a, 2)}</b> <span class="muted small">NKN</span></div>
   </li>`).join('')}</ul>`;
+}
+
+// First-run setup: shown until at least one node and one wallet exist.
+function setupCard(d) {
+  const nn = d.nodes.length, nw = d.wallets.length;
+  const step = (done, n, title, text, doneText, action, label) => `<li class="step${done ? ' done' : ''}">
+      <span class="step-n" aria-hidden="true">${done ? '✓' : n}</span>
+      <div class="step-t"><h3>${title}</h3><p>${done ? doneText : text}</p></div>
+      ${done ? '' : `<button class="btn" data-action="${action}">${label}</button>`}</li>`;
+  return `<div class="card setup"><div class="card-b">
+    <h2>Set up nPortal</h2>
+    <p class="muted">Two steps and the dashboard fills in. Your node list and wallet stay on this machine.</p>
+    <ol class="steps">
+      ${step(nn > 0, 1, 'Add your mining nodes', 'Enter the IP address of each server running nknd. You can paste many at once.',
+        `${nn} node${nn === 1 ? '' : 's'} added. <a href="#" data-action="add-node">Add more</a>`, 'add-node', '+ Add nodes')}
+      ${step(nw > 0, 2, 'Add your mining wallet', 'The NKN address your nodes are paid to. It shows your balance and which node earned each reward.',
+        `${nw} wallet${nw === 1 ? '' : 's'} added.`, 'add-wallet', '+ Add wallet')}
+    </ol></div></div>`;
 }
 
 // ---------- pages ----------
@@ -238,21 +261,24 @@ async function pageDashboard() {
   const s = d.summary, net = d.network;
   const share = net.globalNodes ? (s.mining / net.globalNodes) * 100 : 0;
   const offline = d.nodes.filter((n) => n.level === 'err').length;
+  const setup = !d.nodes.length || !d.wallets.length;
+  if (d.wallets.some((w) => w.syncing)) setTimeout(() => { if (!dlg.open && location.hash.replace(/^#\/?/, '') === '') render(true); }, 5000);
   app.innerHTML = `
+    ${setup ? setupCard(d) : ''}
     ${alertsBox(d.alerts)}
     <div class="stats four">
-      <div class="stat"><div class="k">My Nodes</div><div class="v">${s.mining} <span class="muted small">/ ${s.nodes} mining</span></div><div class="s">${offline ? `${offline} unreachable` : 'all reachable'}</div></div>
+      <div class="stat"><div class="k">My Nodes</div><div class="v">${s.mining} <span class="muted small">/ ${s.nodes} mining</span></div><div class="s">${!s.nodes ? 'none added yet' : offline ? `${offline} unreachable` : 'all reachable'}</div></div>
       <div class="stat"><div class="k">My Share of Network</div><div class="v">${share ? share.toFixed(share < 1 ? 3 : 2) + '%' : '0%'}</div><div class="s">of ≈ ${num(net.globalNodes)} global nodes</div></div>
       <div class="stat"><div class="k">Mining Income (30d)</div><div class="v">${nkn(s.income30d)} NKN</div><div class="s">${usdOf(s.income30d)} · ${s.blocks30d} blocks</div></div>
       <div class="stat"><div class="k">Wallet Balance</div><div class="v">${nkn(s.totalBalance)} NKN</div><div class="s">${usdOf(s.totalBalance)} · ${d.wallets.length} wallet${d.wallets.length === 1 ? '' : 's'}</div></div>
     </div>
-    <div class="card"><div class="card-h"><h2>Mining Nodes <span class="muted small">(${d.nodes.length})</span></h2><button class="btn ghost sm" data-action="add-node">+ Add Node</button></div>${nodesTable(d.nodes, { compact: true })}</div>
+    <div class="card"><div class="card-h"><h2>Mining Nodes <span class="muted small">(${d.nodes.length})</span></h2>${d.nodes.length ? '<button class="btn ghost sm" data-action="add-node">+ Add Node</button>' : ''}</div>${nodesTable(d.nodes, { compact: true })}</div>
     <div class="grid2">
       <div class="col">
         <div class="card"><div class="card-h"><h2>Mining Income · Last 30 Days</h2><span class="muted small">UTC days</span></div><div class="card-b">${barChart(s.daily)}</div></div>
-        <div class="card"><div class="card-h"><h2>Mining Wallets <span class="muted small">(${d.wallets.length})</span></h2><button class="btn ghost sm" data-action="add-wallet">+ Add Wallet</button></div>${walletsTable(d.wallets, true)}</div>
+        <div class="card"><div class="card-h"><h2>Mining Wallets <span class="muted small">(${d.wallets.length})</span></h2>${d.wallets.length ? '<button class="btn ghost sm" data-action="add-wallet">+ Add Wallet</button>' : ''}</div>${walletsTable(d.wallets, true)}</div>
       </div>
-      <div class="card"><div class="card-h"><h2>Recent Mining Rewards</h2></div>${rewardsFeed(d.recent)}</div>
+      <div class="card"><div class="card-h"><h2>Recent Mining Rewards</h2></div>${rewardsFeed(d.recent, d.wallets)}</div>
     </div>`;
 }
 
@@ -297,10 +323,10 @@ async function pageNode(id) {
   const kv = (k, v) => `<div>${k}</div><div>${v}</div>`;
   const nbIn = n.neighbors - n.neighborsOut;
   const nbRows = pageSlice('nbr', d.neighbors.slice().sort((a, b) => a.roundTripTime - b.roundTripTime)).map((x) => `<tr>
-      <td class="mono">${esc((x.addr || '').replace('tcp://', ''))}</td><td class="mono small" title="${esc(x.id)}">${esc(short(x.id, 6))}</td>
+      <td class="mono">${esc((x.addr || '').replace('tcp://', ''))}</td><td class="mono small opt" title="${esc(x.id)}">${esc(short(x.id, 6))}</td>
       <td>${badge(x.syncState === 'PERSIST_FINISHED' ? 'mining' : (x.syncState || '').toLowerCase(), x.syncState === 'PERSIST_FINISHED' ? 'ok' : 'warn')}</td>
-      <td class="num">${num(x.height)}</td><td class="num">${num(x.roundTripTime)} ms</td><td>${x.isOutbound ? 'out' : 'in'}</td><td>${esc(x.ledgerMode || '')}</td></tr>`).join('');
-  const rwRows = pageSlice('nrw', d.rewards).map((r) => `<tr><td>${scanBlock(r.h)}</td><td>${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td><td class="num">${nkn(r.a, 4)} NKN</td><td class="num">${usdOf(r.a)}</td></tr>`).join('');
+      <td class="num opt">${num(x.height)}</td><td class="num">${num(x.roundTripTime)} ms</td><td class="opt">${x.isOutbound ? 'out' : 'in'}</td><td class="opt">${esc(x.ledgerMode || '')}</td></tr>`).join('');
+  const rwRows = pageSlice('nrw', d.rewards).map((r) => `<tr><td>${scanBlock(r.h)}</td><td class="opt">${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td><td class="num">${nkn(r.a, 4)} NKN</td><td class="num opt">${usdOf(r.a)}</td></tr>`).join('');
   app.innerHTML = `
     <h1>${esc(n.display)} ${badge(n.status, n.level)} <span class="sub mono">${esc(n.host)}:${n.port}</span>
       <span class="sub">${n.region ? `<span class="tag">${esc(n.region)}</span>` : ''}</span>
@@ -335,11 +361,11 @@ async function pageNode(id) {
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Mining Income · Last 30 Days</h2></div><div class="card-b">${barChart(d.daily)}</div></div>
       <div class="card"><div class="card-h"><h2>Mining Rewards <span class="muted small">(${num(d.rewards.length)})</span></h2></div>
-        ${rwRows ? `<div class="tbl"><table><thead><tr><th>Block</th><th>Txn Hash</th><th>Age</th><th class="num">Reward</th><th class="num">Value</th></tr></thead><tbody>${rwRows}</tbody></table></div>${pager('nrw', d.rewards.length)}` : '<div class="empty">No rewards attributed to this node yet.</div>'}</div>
+        ${rwRows ? `<div class="tbl"><table><thead><tr><th>Block</th><th class="opt">Txn Hash</th><th>Age</th><th class="num">Reward</th><th class="num opt">Value</th></tr></thead><tbody>${rwRows}</tbody></table></div>${pager('nrw', d.rewards.length)}` : '<div class="empty">No rewards attributed to this node yet.</div>'}</div>
     </div>
     <div class="gap"></div>
     <div class="card"><div class="card-h"><h2>Neighbors <span class="muted small">(${d.neighbors.length})</span></h2></div>
-      ${nbRows ? `<div class="tbl"><table><thead><tr><th>Address</th><th>ID</th><th>State</th><th class="num">Height</th><th class="num">RTT</th><th>Dir</th><th>Ledger</th></tr></thead><tbody>${nbRows}</tbody></table></div>${pager('nbr', d.neighbors.length)}` : '<div class="empty">No neighbor data.</div>'}</div>`;
+      ${nbRows ? `<div class="tbl"><table><thead><tr><th>Address</th><th class="opt">ID</th><th>State</th><th class="num opt">Height</th><th class="num">RTT</th><th class="opt">Dir</th><th class="opt">Ledger</th></tr></thead><tbody>${nbRows}</tbody></table></div>${pager('nbr', d.neighbors.length)}` : '<div class="empty">No neighbor data.</div>'}</div>`;
 }
 
 async function pageWallet(addr) {
@@ -348,11 +374,11 @@ async function pageWallet(addr) {
   if (lastNet) renderNetbar(lastNet);
   else api('GET', '/overview').then((o) => renderNetbar(o.network)).catch(() => {});
   const w = d.wallet;
-  const rows = d.rewards.map((r) => `<tr><td>${scanBlock(r.h)}</td><td>${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td>
-    <td>${r.nodeId ? `<a href="#/node/${esc(r.nodeId)}">${esc(r.nodeName)}</a>` : `<span class="mono small muted" title="${esc(r.pk)}">${esc(short(r.pk, 6))}</span>`}</td>
-    <td class="num">${nkn(r.a, 4)} NKN</td><td class="num">${usdOf(r.a)}</td></tr>`).join('');
+  const rows = d.rewards.map((r) => `<tr><td>${scanBlock(r.h)}</td><td class="opt">${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td>
+    <td class="opt">${r.nodeId ? `<a href="#/node/${esc(r.nodeId)}">${esc(r.nodeName)}</a>` : `<span class="mono small muted" title="${esc(r.pk)}">${esc(short(r.pk, 6))}</span>`}</td>
+    <td class="num">${nkn(r.a, 4)} NKN</td><td class="num opt">${usdOf(r.a)}</td></tr>`).join('');
   const sig = pageSlice('sig', d.bySigner).map((s) => `<tr><td>${s.nodeId ? `<a href="#/node/${esc(s.nodeId)}">${esc(s.nodeName)}</a>` : '<span class="muted">Not in portal</span>'}</td>
-    <td class="mono small" title="${esc(s.pk)}">${esc(short(s.pk, 8))}</td><td class="num">${s.n}</td><td class="num">${nkn(s.a, 2)} NKN</td><td class="num">${usdOf(s.a)}</td><td class="nowrap">${ago(s.last)}</td></tr>`).join('');
+    <td class="mono small opt" title="${esc(s.pk)}">${esc(short(s.pk, 8))}</td><td class="num">${s.n}</td><td class="num">${nkn(s.a, 2)} NKN</td><td class="num opt">${usdOf(s.a)}</td><td class="nowrap opt">${ago(s.last)}</td></tr>`).join('');
   app.innerHTML = `
     <h1>${esc(w.name || 'Wallet')} <span class="sub mono">${esc(w.address)}</span>${copyBtn(w.address)}
       <span class="sub">${scanAddr(w.address)} · <button class="btn ghost sm" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}">Rename</button> <button class="btn ghost sm" data-action="del-wallet" data-id="${esc(w.address)}" data-back="1">Remove</button></span></h1>
@@ -367,11 +393,11 @@ async function pageWallet(addr) {
     </div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Mining Income · Last 30 Days</h2></div><div class="card-b">${barChart(d.daily)}</div></div>
-      <div class="card"><div class="card-h"><h2>Rewards by Node · 30d</h2></div>${sig ? `<div class="tbl"><table><thead><tr><th>Node</th><th>Signer Key</th><th class="num">Blocks</th><th class="num">Mined</th><th class="num">Value</th><th>Last</th></tr></thead><tbody>${sig}</tbody></table></div>${pager('sig', d.bySigner.length)}` : '<div class="empty">No rewards in the last 30 days.</div>'}</div>
+      <div class="card"><div class="card-h"><h2>Rewards by Node · 30d</h2></div>${sig ? `<div class="tbl"><table><thead><tr><th>Node</th><th class="opt">Signer Key</th><th class="num">Blocks</th><th class="num">Mined</th><th class="num opt">Value</th><th class="opt">Last</th></tr></thead><tbody>${sig}</tbody></table></div>${pager('sig', d.bySigner.length)}` : '<div class="empty">No rewards in the last 30 days.</div>'}</div>
     </div>
     <div class="gap"></div>
     <div class="card"><div class="card-h"><h2>Mining History</h2><span class="muted small">${num(d.total)} coinbase rewards</span></div>
-      ${rows ? `<div class="tbl"><table><thead><tr><th>Block</th><th>Txn Hash</th><th>Age</th><th>Mined By</th><th class="num">Reward</th><th class="num">Value</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${rows ? `<div class="tbl"><table><thead><tr><th>Block</th><th class="opt">Txn Hash</th><th>Age</th><th class="opt">Mined By</th><th class="num">Reward</th><th class="num opt">Value</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${pager('whist', d.total)}`
         : `<div class="empty">${w.syncing ? 'Syncing mining history from the NKN open API…' : 'No mining rewards found in the last year.'}</div>`}</div>`;
 }
@@ -403,11 +429,15 @@ async function render(silent) {
 // ---------- dialogs ----------
 const dlg = $('#dlg');
 let dlgSubmit = null;
-function openDialog({ title, fields = [], text = '', ok = 'Save', danger = false, onSubmit }) {
+let dlgBusy = 'Saving…';
+function openDialog({ title, fields = [], text = '', ok = 'Save', busy = 'Saving…', danger = false, onSubmit }) {
+  dlgBusy = busy;
   $('#dlg-title').textContent = title;
   $('#dlg-body').innerHTML = (text ? `<p>${text}</p>` : '') + fields.map((f) => `
     <label for="f-${f.name}">${esc(f.label)} ${f.optional ? '<span>(optional)</span>' : ''}</label>
-    <input id="f-${f.name}" name="${f.name}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''} autocomplete="off" spellcheck="false">
+    ${f.multi
+      ? `<textarea id="f-${f.name}" name="${f.name}" rows="4" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''} autocomplete="off" spellcheck="false">${esc(f.value || '')}</textarea>`
+      : `<input id="f-${f.name}" name="${f.name}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''} autocomplete="off" spellcheck="false">`}
     ${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ''}`).join('');
   $('#dlg-err').textContent = '';
   const okBtn = $('#dlg-ok');
@@ -416,7 +446,7 @@ function openDialog({ title, fields = [], text = '', ok = 'Save', danger = false
   okBtn.disabled = false;
   dlgSubmit = onSubmit;
   dlg.showModal();
-  const first = $('#dlg-body input');
+  const first = $('#dlg-body input, #dlg-body textarea');
   if (first) first.focus();
 }
 $('#dlg-cancel').addEventListener('click', () => dlg.close());
@@ -424,7 +454,10 @@ $('#dlg-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const vals = Object.fromEntries(new FormData(e.target).entries());
   const okBtn = $('#dlg-ok');
+  const label = okBtn.textContent;
   okBtn.disabled = true;
+  okBtn.textContent = dlgBusy;
+  $('#dlg-err').textContent = '';
   try {
     await dlgSubmit(vals);
     dlg.close();
@@ -432,6 +465,7 @@ $('#dlg-form').addEventListener('submit', async (e) => {
   } catch (err) {
     $('#dlg-err').textContent = err.message;
     okBtn.disabled = false;
+    okBtn.textContent = label;
   }
 });
 
@@ -442,7 +476,30 @@ const nodeFields = (n = {}) => [
 ];
 
 const actions = {
-  'add-node': () => openDialog({ title: 'Add Mining Node', fields: nodeFields(), ok: 'Add Node', onSubmit: (v) => api('POST', '/nodes', v) }),
+  'add-node': () => openDialog({
+    title: 'Add mining nodes', ok: 'Add nodes', busy: 'Checking nodes…',
+    fields: [
+      { name: 'host', label: 'IP addresses', multi: true, required: true, placeholder: '203.0.113.10\n203.0.113.11:30003',
+        hint: 'One per line, or separated by commas. Port 30003 is used unless you add :port. This machine must be able to reach that port.' },
+      { name: 'name', label: 'Name', placeholder: 'e.g. node-01', optional: true, hint: 'Used when adding a single node. You can rename nodes later.' },
+      { name: 'region', label: 'Region', placeholder: 'e.g. US-East, Frankfurt, Home', optional: true },
+    ],
+    onSubmit: async (v) => {
+      const hosts = [...new Set(v.host.split(/[\s,;]+/).map((h) => h.trim()).filter(Boolean))];
+      if (!hosts.length) throw new Error('Enter at least one IP address.');
+      if (hosts.length > 200) throw new Error('Add at most 200 nodes at a time.');
+      if (hosts.length === 1) { await api('POST', '/nodes', { host: hosts[0], name: v.name, region: v.region }); flash('Node added'); return; }
+      const res = await Promise.allSettled(hosts.map((h) => api('POST', '/nodes', { host: h, region: v.region })));
+      const failed = hosts.filter((_, i) => res[i].status === 'rejected');
+      const added = hosts.length - failed.length;
+      if (failed.length) {
+        $('#f-host').value = failed.join('\n'); // leave only the ones to fix
+        render(true);
+        throw new Error(`${added} added. Not added: ${failed.map((h) => `${h} (${res[hosts.indexOf(h)].reason.message})`).join(', ')}`);
+      }
+      flash(`${added} nodes added`);
+    },
+  }),
   'edit-node': async (el) => {
     const { node } = await api('GET', '/nodes/' + el.dataset.id);
     openDialog({ title: 'Edit Node', fields: nodeFields(node), onSubmit: (v) => api('PUT', '/nodes/' + node.id, v) });
@@ -455,10 +512,10 @@ const actions = {
   'add-wallet': () => openDialog({
     title: 'Add Mining Wallet', ok: 'Add Wallet',
     fields: [
-      { name: 'address', label: 'Wallet address', placeholder: 'NKN…', required: true, hint: 'The beneficiary address your nodes mine to. Only the public address is needed — never enter keys or passwords.' },
+      { name: 'address', label: 'Wallet address', placeholder: 'NKN…', required: true, hint: 'The beneficiary address your nodes mine to. Only the public address is needed. Never enter keys or passwords.' },
       { name: 'name', label: 'Name', placeholder: 'e.g. Main mining wallet', optional: true },
     ],
-    onSubmit: (v) => api('POST', '/wallets', v),
+    onSubmit: async (v) => { await api('POST', '/wallets', v); flash('Wallet added. Loading its reward history…'); },
   }),
   'edit-wallet': (el) => openDialog({
     title: 'Rename Wallet', fields: [{ name: 'name', label: 'Name', value: el.dataset.name, optional: true }],
