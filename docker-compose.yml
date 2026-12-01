@@ -3,9 +3,9 @@
 #   docker compose up -d
 # Then open http://<host>:8080
 services:
-  portal:
+  nportal:
     build: .
-    image: nkn-miner-portal
+    image: nportal
     restart: unless-stopped
     ports:
       # Use "127.0.0.1:8080:8080" to keep it local (e.g. behind a reverse proxy).

@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Source for social-preview.png (1280×640, GitHub repo social image). Re-render with ./render.sh -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --ink:#0F1B2D; --blue:#2457E6; --teal:#13B38A; --paper:#F4F6F9; --slate:#5B6878; --line:#DCE2EA; }
+  * { box-sizing:border-box; margin:0; }
+  body { width:1280px; height:640px; overflow:hidden; background:var(--paper); color:var(--ink);
+    font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; position:relative; }
+  .copy { position:absolute; left:88px; top:92px; width:600px; }
+  .copy img { height:60px; display:block; }
+  h1 { font-size:56px; line-height:1.08; font-weight:700; letter-spacing:-.02em; margin-top:64px; text-wrap:balance; }
+  p { font-size:24px; line-height:1.45; color:var(--slate); margin-top:26px; max-width:30ch; }
+
+  /* the portal: an arch framing the product */
+  .arch { position:absolute; right:88px; bottom:0; width:470px; height:560px; background:var(--ink);
+    border-radius:235px 235px 0 0; overflow:hidden; }
+  .screen { position:absolute; left:42px; right:42px; top:150px; bottom:0; background:#fff; border-radius:14px 14px 0 0;
+    padding:22px 22px 0; font-size:15px; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
+  .row b { font-weight:600; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--teal); margin-right:8px; }
+  .dot.warn { background:#D49A1A; }
+  .muted { color:var(--slate); }
+  .stat { display:flex; gap:22px; margin-bottom:14px; }
+  .stat div { flex:1; }
+  .stat small { display:block; color:var(--slate); font-size:13px; }
+  .stat strong { font-size:22px; font-weight:650; letter-spacing:-.01em; }
+  .bars { display:flex; align-items:end; gap:5px; height:62px; margin:6px 0 14px; }
+  .bars i { flex:1; background:var(--blue); border-radius:2px 2px 0 0; opacity:.9; }
+  .beacon { position:absolute; left:50%; top:62px; width:22px; height:22px; margin-left:-11px; border-radius:50%; background:var(--teal);
+    box-shadow:0 0 0 10px rgba(19,179,138,.18); }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <img src="nportal-logo.svg" alt="nPortal">
+    <h1>Every NKN node you run, on one page you host.</h1>
+    <p>Status, mining rewards and alerts. One small binary with SQLite, running on your own machine.</p>
+  </div>
+  <div class="arch" aria-hidden="true">
+    <span class="beacon"></span>
+    <div class="screen">
+      <div class="stat">
+        <div><small>Mining income, 30 days</small><strong>1,284.6 NKN</strong></div>
+        <div><small>Nodes mining</small><strong>11 / 12</strong></div>
+      </div>
+      <div class="bars">
+        <i style="height:40%"></i><i style="height:55%"></i><i style="height:35%"></i><i style="height:70%"></i><i style="height:50%"></i><i style="height:85%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:95%"></i><i style="height:65%"></i><i style="height:80%"></i><i style="height:58%"></i><i style="height:90%"></i>
+      </div>
+      <div class="row"><span><span class="dot"></span><b>fra-01</b></span><span class="muted">Mining · 241 neighbors</span></div>
+      <div class="row"><span><span class="dot"></span><b>sgp-02</b></span><span class="muted">Mining · 198 neighbors</span></div>
+      <div class="row"><span><span class="dot warn"></span><b>nyc-03</b></span><span class="muted">Syncing · 40 blocks behind</span></div>
+      <div class="row"><span><span class="dot"></span><b>home-pi</b></span><span class="muted">Mining · 176 neighbors</span></div>
+      <div class="row"><span><span class="dot"></span><b>lon-04</b></span><span class="muted">Mining · 223 neighbors</span></div>
+    </div>
+  </div>
+</body>
+</html>

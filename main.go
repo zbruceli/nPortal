@@ -1,4 +1,4 @@
-// NKN Miner Portal: a small self-hosted dashboard for NKN mainnet mining
+// nPortal: a small self-hosted dashboard for NKN mainnet mining
 // nodes and wallets. Single binary, standard library plus a pure-Go SQLite driver.
 package main
 
@@ -11,6 +11,7 @@ import (
 	"flag"
 	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -25,6 +26,7 @@ import (
 var webFS embed.FS
 
 func main() {
+	mime.AddExtensionType(".webmanifest", "application/manifest+json")
 	listen := flag.String("listen", envOr("PORTAL_LISTEN", "127.0.0.1:8080"), "address to listen on (use 0.0.0.0:8080 to expose on the network)")
 	dataDir := flag.String("data", envOr("PORTAL_DATA", "./data"), "directory for the SQLite database (portal.db)")
 	auth := flag.String("auth", os.Getenv("PORTAL_AUTH"), "optional basic auth credentials as user:password")
@@ -61,7 +63,7 @@ func main() {
 		defer cancel()
 		srv.Shutdown(sctx)
 	}()
-	log.Printf("NKN Miner Portal listening on http://%s (data: %s)", *listen, *dataDir)
+	log.Printf("nPortal listening on http://%s (data: %s)", *listen, *dataDir)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
@@ -146,7 +148,7 @@ func basicAuth(h http.Handler, creds string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, p, ok := r.BasicAuth()
 		if !ok || subtle.ConstantTimeCompare([]byte(u), []byte(user)) != 1 || subtle.ConstantTimeCompare([]byte(p), []byte(pass)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Basic realm="NKN Miner Portal"`)
+			w.Header().Set("WWW-Authenticate", `Basic realm="nPortal"`)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}

@@ -1,6 +1,6 @@
 # Build output
-/nkn-miner-portal
-/nkn-miner-portal.exe
+/nportal
+/nportal.exe
 /dist/
 
 # Runtime data (SQLite database holds your node IPs and wallet addresses)

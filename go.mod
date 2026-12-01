@@ -1,4 +1,4 @@
-module nkn-miner-portal
+module nportal
 
 go 1.26.0
 

@@ -33,7 +33,7 @@ const (
 	openAPI     = "https://openapi.nkn.org/api/v1"
 	nknscanURL  = "https://nknscan.net/nodes"
 	priceURL    = "https://api.coingecko.com/api/v3/simple/price?ids=nkn&vs_currencies=usd&include_24hr_change=true"
-	userAgent   = "nkn-miner-portal/1.0"
+	userAgent   = "nportal/1.0"
 	nknDecimals = 1e8
 )
 

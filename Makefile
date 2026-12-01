@@ -1,4 +1,4 @@
-BIN := nkn-miner-portal
+BIN := nportal
 FLAGS := -trimpath -ldflags='-s -w'
 
 .PHONY: build run linux-amd64 linux-arm64 darwin-arm64 windows-amd64 clean

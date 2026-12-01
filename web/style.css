@@ -1,13 +1,13 @@
 :root{
   --bg:#f8f9fa;--card:#fff;--fg:#212529;--muted:#6c757d;--line:#e9ecef;--line2:#f1f3f5;
-  --accent:#0784c3;--accent-bg:#e7f3fa;--ok:#00a186;--ok-bg:#e6f6f3;--warn:#b47d00;--warn-bg:#fff6e0;
-  --err:#dc3545;--err-bg:#fdecee;--bar:#3b82c4;--bar2:#9cc7e6;
+  --accent:#2457E6;--accent-bg:#ebf0fd;--ok:#13B38A;--ok-bg:#e6f6f3;--warn:#b47d00;--warn-bg:#fff6e0;
+  --err:#dc3545;--err-bg:#fdecee;--bar:#2457E6;--bar2:#a9bdf5;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0f1115;--card:#171a20;--fg:#e6e8eb;--muted:#9aa3ad;--line:#262b33;--line2:#1d2128;
-  --accent:#4ea8de;--accent-bg:#12283a;--ok:#34c3a5;--ok-bg:#0f2a25;--warn:#e0b040;--warn-bg:#2d2512;
-  --err:#ff6b78;--err-bg:#33161a;--bar:#4ea8de;--bar2:#2b5f82;
+  --bg:#0d1420;--card:#131c2b;--fg:#e6ebf2;--muted:#94a1b2;--line:#223047;--line2:#182335;
+  --accent:#7C9DFF;--accent-bg:#17223d;--ok:#2FCB9F;--ok-bg:#0f2a25;--warn:#e0b040;--warn-bg:#2d2512;
+  --err:#ff6b78;--err-bg:#33161a;--bar:#5F86F5;--bar2:#2a3f78;
 }}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -21,9 +21,10 @@ a:hover{text-decoration:underline}
 /* header */
 .top{background:var(--card);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
-.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--fg)}
+.logo{display:flex;align-items:center;color:var(--fg)}
+.logo svg{height:30px;width:auto;display:block}
+.logo .tile{fill:#0F1B2D}
 .logo:hover{text-decoration:none}
-.mark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#2563eb;color:#fff;font-size:15px}
 nav{display:flex;align-items:center;gap:4px}
 nav a{color:var(--fg);padding:6px 10px;border-radius:6px}
 nav a:hover{background:var(--line2);text-decoration:none}
@@ -159,3 +160,4 @@ dialog::backdrop{background:rgba(15,17,21,.45)}
 @media (max-width:760px){.stats.four{grid-template-columns:1fr 1fr}.stats.four .stat:nth-child(2n){border-right:0}.stats.four .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}}
 .col>.card{margin-bottom:20px}
 .col>.card:last-child{margin-bottom:0}
+@media (prefers-color-scheme:dark){.logo .tile{fill:#1C2D47}}

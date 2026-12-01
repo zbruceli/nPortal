@@ -2,7 +2,7 @@
 .claude
 data
 dist
-nkn-miner-portal
+nportal
 *.db
 *.db-*
 .env

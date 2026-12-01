@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>nPortal: a self-hosted dashboard for NKN miners</title>
+<meta name="description" content="See every NKN node you run on one page: status, mining rewards and alerts. A single small binary with SQLite that runs on your own machine.">
+<meta property="og:title" content="nPortal">
+<meta property="og:description" content="Every NKN node you run, on one page you host.">
+<meta property="og:image" content="social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root { --ink:#0F1B2D; --blue:#2457E6; --teal:#13B38A; --amber:#D49A1A; --paper:#F4F6F9; --slate:#5B6878; --line:#DCE2EA; --white:#fff; }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--paper); color:var(--ink);
+    font:17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+  a { color:var(--blue); }
+  a:focus-visible, .btn:focus-visible { outline:3px solid var(--blue); outline-offset:3px; border-radius:6px; }
+  .wrap { max-width:1160px; margin:0 auto; padding:0 28px; }
+
+  header { display:flex; align-items:center; justify-content:space-between; padding:26px 0; }
+  header svg { height:40px; width:auto; display:block; }
+  header nav a { color:var(--ink); text-decoration:none; margin-left:26px; font-size:15px; }
+  header nav a:hover { color:var(--blue); }
+
+  /* hero: the product, seen through the portal */
+  .hero { display:grid; grid-template-columns:1fr 470px; gap:56px; align-items:end; padding:40px 0 0; }
+  .hero-copy { padding-bottom:110px; }
+  h1 { font-size:clamp(40px, 5.4vw, 64px); line-height:1.04; letter-spacing:-.025em; margin:0; font-weight:750; text-wrap:balance; }
+  .lede { font-size:20px; color:var(--slate); max-width:32ch; margin:24px 0 34px; }
+  .btn { display:inline-block; padding:13px 22px; border-radius:10px; font-weight:600; font-size:16px; text-decoration:none; }
+  .btn.primary { background:var(--ink); color:var(--white); }
+  .btn.primary:hover { background:#1C2D47; }
+  .btn.plain { color:var(--ink); margin-left:10px; }
+  .btn.plain:hover { color:var(--blue); }
+
+  .arch { position:relative; height:600px; background:var(--ink); border-radius:235px 235px 0 0; overflow:hidden; }
+  .beacon { position:absolute; left:50%; top:66px; width:22px; height:22px; margin-left:-11px; border-radius:50%; background:var(--teal);
+    box-shadow:0 0 0 10px rgba(19,179,138,.18); animation:pulse 2.8s ease-out 1s 2; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(19,179,138,.45)} 100%{box-shadow:0 0 0 22px rgba(19,179,138,0)} }
+  @media (prefers-reduced-motion:reduce) { .beacon { animation:none; } }
+  .screen { position:absolute; left:40px; right:40px; top:150px; bottom:0; background:var(--white); border-radius:14px 14px 0 0; padding:22px 22px 0; font-size:14px; }
+  .alert { border:1px solid var(--line); border-left:3px solid var(--amber); border-radius:8px; padding:8px 12px; margin-bottom:16px; color:var(--slate); }
+  .alert b { color:var(--ink); }
+  .stats { display:flex; gap:20px; margin-bottom:12px; }
+  .stats div { flex:1; }
+  .stats small { display:block; color:var(--slate); font-size:12.5px; }
+  .stats strong { font-size:21px; font-weight:650; letter-spacing:-.01em; }
+  .bars { display:flex; align-items:end; gap:5px; height:58px; margin:8px 0 12px; }
+  .bars i { flex:1; background:var(--blue); border-radius:2px 2px 0 0; }
+  .row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); }
+  .row b { font-weight:600; }
+  .row span:last-child { color:var(--slate); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--teal); margin-right:8px; vertical-align:1px; }
+  .dot.warn { background:var(--amber); }
+
+  /* sections */
+  section { padding:96px 0; border-top:1px solid var(--line); }
+  .hero + section { border-top:2px solid var(--ink); }
+  h2 { font-size:32px; line-height:1.15; letter-spacing:-.015em; margin:0 0 40px; max-width:22ch; }
+  .points { display:grid; grid-template-columns:repeat(3, 1fr); gap:48px; }
+  .points h3 { font-size:19px; margin:0 0 8px; display:flex; align-items:center; gap:10px; }
+  .points p { margin:0; color:var(--slate); max-width:36ch; }
+  .sw { width:12px; height:12px; border-radius:50%; flex:none; }
+  .sw.bar { border-radius:2px; width:10px; height:14px; background:var(--blue); }
+
+  .host { display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:start; }
+  .host ul { list-style:none; padding:0; margin:0; }
+  .host li { padding:14px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+  .host li span:last-child { color:var(--slate); text-align:right; }
+  pre { background:var(--ink); color:#E6EBF2; border-radius:12px; padding:22px 24px; margin:0; overflow-x:auto;
+    font:14.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre .c { color:#8A97A8; }
+  .host p { color:var(--slate); margin:18px 0 0; font-size:15px; }
+
+  footer { padding:36px 0 48px; color:var(--slate); font-size:14px; display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; border-top:1px solid var(--line); }
+
+  @media (max-width:960px) {
+    .hero { grid-template-columns:1fr; gap:40px; }
+    .hero-copy { padding-bottom:0; }
+    .arch { max-width:470px; width:100%; margin:0 auto; height:540px; }
+    .points, .host { grid-template-columns:1fr; gap:36px; }
+    section { padding:72px 0; }
+  }
+  @media (max-width:520px) {
+    .screen { left:18px; right:18px; }
+    .btn.plain { margin-left:0; }
+    header nav a:first-child { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="./" aria-label="nPortal home">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 64" role="img" aria-label="nPortal">
+        <rect width="64" height="64" rx="15" fill="#0F1B2D"/>
+        <path d="M20 47V31a12 12 0 0 1 24 0v16" fill="none" stroke="#fff" stroke-width="8.5" stroke-linecap="round"/>
+        <circle cx="32" cy="40.5" r="4.6" fill="#13B38A"/>
+        <g transform="translate(78 1)" fill="none" stroke="#0F1B2D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 46V36a10 10 0 0 1 20 0v10"/><path d="M36 46V13h8.5a8.5 8.5 0 0 1 0 17H36"/><circle cx="70" cy="36" r="10"/><path d="M93 46V36a10 10 0 0 1 10-10"/><path d="M116 16v24a6 6 0 0 0 6 6h2.5M110.5 26h13"/><circle cx="143" cy="36" r="10"/><path d="M153 26v20"/><path d="M167 13v33"/></g>
+      </svg>
+    </a>
+    <nav><a href="#install">Install</a><a href="https://github.com/zbruceli/nPortal">GitHub</a></nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-copy">
+        <h1>Every NKN node you run, on one page you host.</h1>
+        <p class="lede">nPortal checks your mining nodes every minute, tracks the rewards they earn, and tells you when one goes quiet.</p>
+        <a class="btn primary" href="#install">Install nPortal</a><a class="btn plain" href="https://github.com/zbruceli/nPortal">Read the source</a>
+      </div>
+      <div class="arch" aria-label="Example nPortal dashboard with five nodes, one of them syncing" role="img">
+        <span class="beacon"></span>
+        <div class="screen">
+          <div class="alert"><b>nyc-03</b> is 40 blocks behind the network</div>
+          <div class="stats">
+            <div><small>Mining income, 30 days</small><strong>1,284.6 NKN</strong></div>
+            <div><small>Nodes mining</small><strong>11 / 12</strong></div>
+          </div>
+          <div class="bars">
+            <i style="height:40%"></i><i style="height:55%"></i><i style="height:35%"></i><i style="height:70%"></i><i style="height:50%"></i><i style="height:85%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:95%"></i><i style="height:65%"></i><i style="height:80%"></i><i style="height:58%"></i><i style="height:90%"></i>
+          </div>
+          <div class="row"><span><span class="dot"></span><b>fra-01</b></span><span>Mining</span></div>
+          <div class="row"><span><span class="dot"></span><b>sgp-02</b></span><span>Mining</span></div>
+          <div class="row"><span><span class="dot warn"></span><b>nyc-03</b></span><span>Syncing</span></div>
+          <div class="row"><span><span class="dot"></span><b>home-pi</b></span><span>Mining</span></div>
+          <div class="row"><span><span class="dot"></span><b>lon-04</b></span><span>Mining</span></div>
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <h2>What you see when you open it</h2>
+      <div class="points">
+        <div>
+          <h3><span class="sw" style="background:var(--teal)"></span>How each node is doing</h3>
+          <p>Mining, syncing or unreachable. Software version, block height, neighbors, relay traffic and uptime, with history going back 30 days.</p>
+        </div>
+        <div>
+          <h3><span class="sw bar"></span>What your nodes earned</h3>
+          <p>Wallet balances and every mining reward, matched to the node that mined the block. Income for the last 30 days in NKN and dollars.</p>
+        </div>
+        <div>
+          <h3><span class="sw" style="background:var(--amber)"></span>What needs attention</h3>
+          <p>Nodes that went offline, fell behind the chain, lost their neighbors or run an outdated version, listed at the top of the page.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="host">
+        <div>
+          <h2>Runs next to your nodes, not in someone's cloud</h2>
+          <ul>
+            <li><span>Install size</span><span>One 11 MB binary or Docker image</span></li>
+            <li><span>Memory</span><span>About 30 MB</span></li>
+            <li><span>Storage</span><span>A single SQLite file</span></li>
+            <li><span>Runs on</span><span>Laptop, home server, Raspberry Pi or VPS</span></li>
+            <li><span>Accounts and tracking</span><span>None</span></li>
+          </ul>
+        </div>
+        <div>
+          <pre><span class="c"># with Docker</span>
+git clone https://github.com/zbruceli/nPortal
+cd nPortal
+echo 'PORTAL_AUTH=admin:choose-a-password' &gt; .env
+docker compose up -d
+
+<span class="c"># or as a single binary</span>
+make build &amp;&amp; ./nportal</pre>
+          <p>Then open port 8080, add your nodes by IP address and add the wallet they mine to. Rewards start showing up within a few minutes.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>nPortal is open source under the MIT license.</span>
+    <span>An independent project, not affiliated with the NKN Foundation.</span>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// NKN Miner Portal frontend: plain JS, no dependencies.
+// nPortal frontend: plain JS, no dependencies.
 'use strict';
 
 const SCAN = 'https://nknscan.net';

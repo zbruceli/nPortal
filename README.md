@@ -1,6 +1,15 @@
-# NKN Miner Portal
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/nportal-logo-dark.svg">
+    <img src="brand/nportal-logo.svg" alt="nPortal" height="56">
+  </picture>
+</h1>
 
-A small, self-hosted dashboard for NKN mainnet miners. It tracks your mining nodes and wallets, alerts you when a node goes offline or falls behind, and shows your mining income. The look is modeled on nknscan.net.
+**Every NKN node you run, on one page you host.**
+
+nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your mining nodes every minute, tracks the rewards they earn, and tells you when one goes offline or falls behind.
+
+![nPortal](brand/social-preview.png)
 
 - **One static binary** (about 10 MB). It contains the web UI and a pure-Go SQLite driver, so there is no CGO, no runtime to install and no separate database server.
 - **Light on resources**: about 30 MB of RAM and almost no CPU. The SQLite file stays small: node history is about 1 row per node per minute, kept for 30 days.
@@ -54,11 +63,11 @@ To back up, run `sqlite3 data/portal.db ".backup backup.db"`, or copy the file w
 ## Run
 
 ```bash
-go build -o nkn-miner-portal .
+go build -o nportal .
 ```
 
 ```bash
-./nkn-miner-portal
+./nportal
 ```
 
 Then open http://127.0.0.1:8080.
@@ -94,14 +103,14 @@ docker compose up -d
 Or with plain Docker:
 
 ```bash
-docker build -t nkn-miner-portal .
+docker build -t nportal .
 ```
 
 ```bash
-docker run -d --name nkn-miner-portal --restart unless-stopped -p 8080:8080 -e PORTAL_AUTH=admin:a-strong-password -v nkn-portal-data:/data nkn-miner-portal
+docker run -d --name nportal --restart unless-stopped -p 8080:8080 -e PORTAL_AUTH=admin:a-strong-password -v nportal-data:/data nportal
 ```
 
-The image builds for both amd64 and arm64, so it also runs on a Raspberry Pi or an ARM cloud VM. To back up, copy `portal.db` out of the volume, for example with `docker cp nkn-miner-portal:/data/portal.db .`. Stop the container first so the copy is consistent.
+The image builds for both amd64 and arm64, so it also runs on a Raspberry Pi or an ARM cloud VM. To back up, copy `portal.db` out of the volume, for example with `docker cp nportal:/data/portal.db .`. Stop the container first so the copy is consistent.
 
 ### Cross-compile
 
@@ -118,17 +127,17 @@ Each target builds a static binary in `dist/`. `make` alone builds for the curre
 ### systemd (Linux server)
 
 ```ini
-# /etc/systemd/system/nkn-miner-portal.service
+# /etc/systemd/system/nportal.service
 [Unit]
-Description=NKN Miner Portal
+Description=nPortal
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/opt/nkn-miner-portal/nkn-miner-portal -listen 127.0.0.1:8080 -data /var/lib/nkn-miner-portal
+ExecStart=/opt/nportal/nportal -listen 127.0.0.1:8080 -data /var/lib/nportal
 Environment=PORTAL_AUTH=admin:change-me
 DynamicUser=yes
-StateDirectory=nkn-miner-portal
+StateDirectory=nportal
 Restart=on-failure
 MemoryMax=128M
 
@@ -137,7 +146,7 @@ WantedBy=multi-user.target
 ```
 
 ```bash
-sudo systemctl enable --now nkn-miner-portal
+sudo systemctl enable --now nportal
 ```
 
 ## Code layout
@@ -148,7 +157,9 @@ store.go    SQLite schema and queries (nodes, wallets, rewards, samples)
 nkn.go      NKN JSON-RPC client and external APIs (openapi, nknscan, CoinGecko)
 monitor.go  background polling, node status, alert rules
 api.go      JSON API used by the UI
-web/        index.html, app.js, style.css (no build step)
+web/        index.html, app.js, style.css, icons (no build step)
+brand/      logo, colors, social preview and the script that renders the PNGs
+docs/       landing page (GitHub Pages: serve from the docs/ folder)
 ```
 
 Alert thresholds and polling intervals are constants at the top of `monitor.go`.
