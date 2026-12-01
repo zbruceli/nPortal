@@ -8,7 +8,7 @@ nPortal only makes outbound requests. It needs to reach port 30003 (JSON-RPC) on
 
 | Data | Source | Refresh |
 |---|---|---|
-| Node status, height, version, relay count | Your node's JSON-RPC (`getnodestate`), spread across the interval, with one retry on timeout | 2 min (`-interval`) |
+| Node status, height, version, relay count | Your node's JSON-RPC (`getnodestate`), spread across the interval, with one retry on timeout | 7 min (`-interval`) |
 | Neighbor list | `getneighbor` on your node | 10 min |
 | Network height and version | NKN mainnet seed RPC nodes | 5 min |
 | Wallet balance | `getbalancebyaddr` (your healthy nodes first, then seed nodes) | 10 min |
@@ -28,7 +28,7 @@ A wallet's new rewards are saved only when the whole fetch succeeds, so a failed
 |---|---|
 | Mining | `syncState` is `PERSIST_FINISHED` |
 | Syncing, waiting, pruning, generating ID | The node is up but not mining yet |
-| Unreachable | Two checks in a row got no answer. After a single miss the previous status is kept, with a note. |
+| Unreachable | Two checks in a row got no answer (about 14 minutes at the default interval). After a single miss the previous status is kept, with a note. |
 | Error | The node answered with an RPC error |
 
 Warnings are also raised when a node is more than 10 blocks behind the network, has fewer than 5 neighbors, or is attached to a wallet whose data failed to load. Thresholds and polling intervals are constants at the top of `monitor.go`.

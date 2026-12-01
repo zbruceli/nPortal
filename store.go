@@ -42,7 +42,7 @@ type Reward struct {
 
 // Retention of historical data in the database.
 const (
-	sampleRetention  = 30 * 24 * time.Hour  // node status samples (1/min/node)
+	sampleRetention  = 30 * 24 * time.Hour  // node status samples (one per node per check)
 	networkRetention = 365 * 24 * time.Hour // network snapshots (1 per 5 min)
 	rewardFetchSpan  = 365 * 24 * time.Hour // how far back the first wallet sync goes
 )

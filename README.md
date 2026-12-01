@@ -7,7 +7,7 @@
 
 **Every NKN node you run, on one page you host.**
 
-nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your nodes every couple of minutes, tracks the rewards they earn, and tells you when one goes offline or falls behind.
+nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your nodes every few minutes, tracks the rewards they earn, and tells you when one goes offline or falls behind.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="brand/screenshots/dashboard-dark.png"><img src="brand/screenshots/dashboard-light.png" alt="nPortal dashboard"></picture>
 
@@ -94,7 +94,7 @@ The first wallet sync loads up to a year of rewards, which can take a minute.
 | `-listen` | `PORTAL_LISTEN` | `127.0.0.1:8080` | Use `0.0.0.0:8080` to allow other machines |
 | `-data` | `PORTAL_DATA` | `./data` | Folder that holds `portal.db` |
 | `-auth` | `PORTAL_AUTH` | none | `user:password` for basic auth |
-| `-interval` | `PORTAL_INTERVAL` | `2m` | How often each node is checked (minimum `30s`) |
+| `-interval` | `PORTAL_INTERVAL` | `7m` | How often each node is checked (minimum `30s`). Shorter catches outages sooner but puts more load on your nodes. |
 
 **If nPortal is reachable from a network, always set a password.** For access over the internet, put it behind HTTPS (for example Caddy or nginx) or use an SSH tunnel:
 

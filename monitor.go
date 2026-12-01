@@ -14,7 +14,7 @@ import (
 
 // nodeInterval is how often each node's RPC port is queried (set by -interval).
 // Checks are spread across the interval rather than fired all at once.
-var nodeInterval = 2 * time.Minute
+var nodeInterval = 7 * time.Minute
 
 // Polling intervals. Kept conservative: node RPC calls are small, the
 // external APIs are rate-limited and change slowly.
@@ -25,7 +25,7 @@ const (
 	networkInterval  = 5 * time.Minute
 	walletInterval   = 10 * time.Minute
 	globalInterval   = 15 * time.Minute
-	historyLen       = 120 // in-memory samples per node (~2h) for live rates; full history is in SQLite
+	historyLen       = 120 // in-memory samples per node (at least the last hour) for live rates; full history is in SQLite
 	lagWarnBlocks    = 10
 	minNeighbors     = 5
 )
