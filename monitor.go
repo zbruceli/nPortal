@@ -12,16 +12,22 @@ import (
 	"time"
 )
 
-// Polling intervals. Kept conservative: a node RPC call is tiny, the
+// nodeInterval is how often each node's RPC port is queried (set by -interval).
+// Checks are spread across the interval rather than fired all at once.
+var nodeInterval = 2 * time.Minute
+
+// Polling intervals. Kept conservative: node RPC calls are small, the
 // external APIs are rate-limited and change slowly.
 const (
-	nodeInterval    = 60 * time.Second
-	networkInterval = 5 * time.Minute
-	walletInterval  = 10 * time.Minute
-	globalInterval  = 15 * time.Minute
-	historyLen      = 120 // in-memory samples per node (~2h) for live rates; full history is in SQLite
-	lagWarnBlocks   = 10
-	minNeighbors    = 5
+	neighborInterval = 10 * time.Minute // getneighbor returns ~200 entries; fetch it rarely
+	retryDelay       = 3 * time.Second  // one retry before counting a check as missed
+	failsToAlert     = 2                // consecutive missed checks before "unreachable"
+	networkInterval  = 5 * time.Minute
+	walletInterval   = 10 * time.Minute
+	globalInterval   = 15 * time.Minute
+	historyLen       = 120 // in-memory samples per node (~2h) for live rates; full history is in SQLite
+	lagWarnBlocks    = 10
+	minNeighbors     = 5
 )
 
 // Status values reported for a node.
@@ -63,6 +69,8 @@ type NodeStatus struct {
 
 	history []Sample
 	nbList  []Neighbor
+	nbAt    int64 // when the neighbor list was last fetched
+	fails   int   // consecutive checks the node did not answer
 }
 
 // WalletStatus is the live status of a wallet.
@@ -118,15 +126,16 @@ func (m *Monitor) Run(ctx context.Context) {
 	go func() {
 		t := time.NewTicker(nodeInterval)
 		defer t.Stop()
-		m.pollNodes(ctx)
+		m.pollNodes(ctx, 0, false)
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-t.C:
+				m.pollNodes(ctx, nodeInterval/2, false)
 			case <-m.kick:
+				m.pollNodes(ctx, 0, true)
 			}
-			m.pollNodes(ctx)
 		}
 	}()
 }
@@ -155,16 +164,25 @@ func (m *Monitor) Refresh() {
 
 // ---- nodes ----
 
-func (m *Monitor) pollNodes(ctx context.Context) {
+// pollNodes checks every node, starting them evenly across `spread` so the
+// requests don't all leave at once. withNeighbors forces a neighbor-list fetch.
+func (m *Monitor) pollNodes(ctx context.Context, spread time.Duration, withNeighbors bool) {
 	nodes := m.store.Nodes()
-	sem := make(chan struct{}, 16)
+	sem := make(chan struct{}, 8)
 	var wg sync.WaitGroup
-	for _, n := range nodes {
+	for i, n := range nodes {
+		if i > 0 && spread > 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(spread / time.Duration(len(nodes))):
+			}
+		}
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(n Node) {
 			defer func() { <-sem; wg.Done() }()
-			m.PollNode(ctx, n)
+			m.PollNode(ctx, n, withNeighbors)
 		}(n)
 	}
 	wg.Wait()
@@ -183,21 +201,37 @@ func (m *Monitor) pollNodes(ctx context.Context) {
 	m.mu.Unlock()
 }
 
-// PollNode queries one node and updates its status.
-func (m *Monitor) PollNode(ctx context.Context, n Node) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+// PollNode queries one node and updates its status. The neighbor list is
+// fetched only every neighborInterval unless withNeighbors is set.
+func (m *Monitor) PollNode(ctx context.Context, n Node, withNeighbors bool) {
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	ep := nodeEndpoint(n)
-	now := time.Now().Unix()
 
 	var st NodeState
 	t0 := time.Now()
 	err := rpcCall(ctx, ep, "getnodestate", nil, &st)
+	var rpcErr *RPCError
+	if err != nil && !errors.As(err, &rpcErr) && ctx.Err() == nil {
+		// network error: retry once before counting the check as missed
+		select {
+		case <-ctx.Done():
+		case <-time.After(retryDelay):
+			t0 = time.Now()
+			err = rpcCall(ctx, ep, "getnodestate", nil, &st)
+		}
+	}
 	latency := time.Since(t0).Milliseconds()
+	now := time.Now().Unix()
+
+	m.mu.RLock()
+	old := m.nodes[n.ID]
+	m.mu.RUnlock()
 	var nbs []Neighbor
-	if err == nil {
-		if e := rpcCall(ctx, ep, "getneighbor", nil, &nbs); e != nil {
-			nbs = nil
+	fetchedNb := false
+	if err == nil && (withNeighbors || old == nil || old.nbList == nil || now-old.nbAt >= int64(neighborInterval/time.Second)) {
+		if rpcCall(ctx, ep, "getneighbor", nil, &nbs) == nil {
+			fetchedNb = true
 		}
 	}
 
@@ -210,13 +244,13 @@ func (m *Monitor) PollNode(ctx context.Context, n Node) {
 		prev = &NodeStatus{Status: StPending, PublicKey: id.PublicKey, Version: id.Version, LastSeen: id.LastSeen}
 		prev.history = m.store.Samples(n.ID, now-int64(historyLen)*int64(nodeInterval/time.Second), 0)
 	}
-	s := &NodeStatus{history: prev.history, LastSeen: prev.LastSeen, LastCheck: now, Since: prev.Since}
+	s := &NodeStatus{history: prev.history, LastSeen: prev.LastSeen, LastCheck: now, Since: prev.Since,
+		nbList: prev.nbList, nbAt: prev.nbAt, Neighbors: prev.Neighbors, NeighborsOut: prev.NeighborsOut}
 	// keep last known identity while unreachable
 	s.Version, s.PublicKey, s.ChordID, s.Addr, s.LedgerMode = prev.Version, prev.PublicKey, prev.ChordID, prev.Addr, prev.LedgerMode
 	s.Height, s.Proposals, s.RelayCount = prev.Height, prev.Proposals, prev.RelayCount
 
 	sample := Sample{T: now}
-	var rpcErr *RPCError
 	switch {
 	case err == nil:
 		s.LastSeen = now
@@ -226,20 +260,21 @@ func (m *Monitor) PollNode(ctx context.Context, n Node) {
 		if st.Uptime > 0 {
 			s.RelayPerHour = float64(st.RelayMessageCount) / float64(st.Uptime) * 3600
 		}
-		s.Neighbors = len(nbs)
-		for _, nb := range nbs {
-			if nb.IsOutbound {
-				s.NeighborsOut++
+		if fetchedNb {
+			s.Neighbors, s.NeighborsOut, s.nbList, s.nbAt = len(nbs), 0, nbs, now
+			for _, nb := range nbs {
+				if nb.IsOutbound {
+					s.NeighborsOut++
+				}
+			}
+			if est, ok := estimateNodesDHT(st.ID, nbs); ok {
+				m.addDHTEstimate(est)
 			}
 		}
-		s.nbList = nbs
 		s.Status = syncStatus(st.SyncState)
-		sample = Sample{T: now, OK: true, Height: st.Height, Relay: st.RelayMessageCount, Nb: len(nbs), Uptime: st.Uptime}
+		sample = Sample{T: now, OK: true, Height: st.Height, Relay: st.RelayMessageCount, Nb: s.Neighbors, Uptime: st.Uptime}
 		if st.PublicKey != prev.PublicKey || st.Version != prev.Version || now-prev.LastSeen > 600 || prev.Status == StPending {
 			m.store.SetNodeIdentity(n.ID, NodeIdentity{PublicKey: st.PublicKey, Version: st.Version, LastSeen: now})
-		}
-		if est, ok := estimateNodesDHT(st.ID, nbs); ok {
-			m.addDHTEstimate(est)
 		}
 	case errors.As(err, &rpcErr):
 		msg := strings.ToLower(rpcErr.Message + " " + rpcErr.Data)
@@ -252,8 +287,16 @@ func (m *Monitor) PollNode(ctx context.Context, n Node) {
 		}
 		s.LastSeen = now
 	default:
-		s.Status = StUnreachable
-		s.Message = describeNetErr(err)
+		s.fails = prev.fails + 1
+		if s.fails >= failsToAlert || prev.Status == StPending || prev.Status == StUnreachable {
+			s.Status = StUnreachable
+			s.Message = describeNetErr(err)
+		} else {
+			// a single missed check: keep the last known state, note it quietly
+			s.Status = prev.Status
+			s.Uptime, s.RelayPerHour, s.Latency = prev.Uptime, prev.RelayPerHour, prev.Latency
+			s.Message = "Missed the last check (" + strings.ToLower(describeNetErr(err)) + "); will check again"
+		}
 	}
 
 	sample.Status = s.Status
@@ -342,7 +385,7 @@ func recentRelayRate(h []Sample) float64 {
 // evaluate sets level and warning message based on status and network info.
 // Caller holds m.mu.
 func (m *Monitor) evaluate(s *NodeStatus) {
-	netH, netV := m.net.Height, m.net.Version
+	netH := m.net.Height
 	if s.Height > netH {
 		netH = s.Height
 	}
@@ -381,9 +424,6 @@ func (m *Monitor) evaluate(s *NodeStatus) {
 	}
 	if s.Neighbors < minNeighbors {
 		warns = append(warns, "only "+itoa(int64(s.Neighbors))+" neighbors")
-	}
-	if netV != "" && s.Version != "" && versionLess(s.Version, netV) {
-		warns = append(warns, "outdated version "+s.Version+" (network runs "+netV+")")
 	}
 	if len(warns) > 0 {
 		s.Level = "warn"

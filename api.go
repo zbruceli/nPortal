@@ -388,7 +388,7 @@ func (a *API) addNode(w http.ResponseWriter, r *http.Request) {
 		storeErr(w, err)
 		return
 	}
-	a.mon.PollNode(r.Context(), n) // quick first check (bounded by RPC timeout)
+	a.mon.PollNode(r.Context(), n, true) // quick first check (bounded by RPC timeout)
 	writeJSONResp(w, 201, n)
 }
 
@@ -417,7 +417,7 @@ func (a *API) updateNode(w http.ResponseWriter, r *http.Request) {
 		a.mon.mu.Lock()
 		delete(a.mon.nodes, n.ID) // new address: start fresh history
 		a.mon.mu.Unlock()
-		a.mon.PollNode(r.Context(), n)
+		a.mon.PollNode(r.Context(), n, true)
 	}
 	writeJSONResp(w, 200, n)
 }

@@ -189,7 +189,7 @@ function nodesTable(nodes, opts = {}) {
     <td><a href="#/node/${esc(n.id)}"><b>${esc(n.display)}</b></a><div class="muted small">${esc(n.host)}${n.port !== 30003 ? ':' + n.port : ''}${!full && n.region ? ' · ' + esc(n.region) : ''}</div></td>
     ${full ? `<td class="opt">${n.region ? esc(n.region) : '<span class="muted">—</span>'}</td>` : ''}
     <td title="${esc(n.message || '')}">${badge(n.status, n.level)}${full && n.level !== 'ok' && n.message ? `<div class="muted small trunc opt">${esc(n.message)}</div>` : ''}</td>
-    <td class="mono nowrap opt">${esc(n.version || '—')}${n.version && lastNet?.version && n.version !== lastNet.version ? '<div class="small warn-t">not latest</div>' : ''}</td>
+    <td class="mono nowrap opt">${esc(n.version || '—')}</td>
     <td class="num opt">${n.height ? num(n.height) : '—'}${n.lag > 10 ? `<div class="small warn-t">${num(n.lag)} behind</div>` : ''}</td>
     <td class="num opt">${!down(n) && (n.relayRecent || n.relayPerHour) ? num(n.relayRecent || n.relayPerHour) : '—'}</td>
     <td class="num opt">${down(n) ? '—' : num(n.neighbors)}</td>
@@ -344,7 +344,7 @@ async function pageNode(id) {
       ${kv('Status', badge(n.status, n.level) + (n.message ? ` <span class="muted">${esc(n.message)}</span>` : ''))}
       ${kv('RPC Endpoint', `<span class="mono">${esc(n.host)}:${n.port}</span>${n.latencyMs ? ` <span class="muted small">(${n.latencyMs} ms)</span>` : ''}`)}
       ${kv('Node Address', `<span class="mono">${esc(n.addr || '—')}</span>`)}
-      ${kv('Software Version', `<span class="mono">${esc(n.version || '—')}</span>${net.version && n.version && n.version !== net.version ? ` <span class="muted small">network: ${esc(net.version)}</span>` : ''}`)}
+      ${kv('Software Version', `<span class="mono">${esc(n.version || '—')}</span>`)}
       ${kv('Ledger Mode', esc(n.ledgerMode || '—'))}
       ${kv('Relayed Messages', `${num(n.relayCount)} <span class="muted small">total since start</span>`)}
       ${kv('Blocks Proposed', `${num(n.proposals)} <span class="muted small">since start</span>`)}

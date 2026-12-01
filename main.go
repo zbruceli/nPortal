@@ -30,7 +30,12 @@ func main() {
 	listen := flag.String("listen", envOr("PORTAL_LISTEN", "127.0.0.1:8080"), "address to listen on (use 0.0.0.0:8080 to expose on the network)")
 	dataDir := flag.String("data", envOr("PORTAL_DATA", "./data"), "directory for the SQLite database (portal.db)")
 	auth := flag.String("auth", os.Getenv("PORTAL_AUTH"), "optional basic auth credentials as user:password")
+	interval := flag.Duration("interval", envDuration("PORTAL_INTERVAL", nodeInterval), "how often to check each node's RPC port (min 30s)")
 	flag.Parse()
+	if *interval < 30*time.Second {
+		*interval = 30 * time.Second
+	}
+	nodeInterval = *interval
 
 	store, err := OpenStore(*dataDir)
 	if err != nil {
@@ -63,7 +68,7 @@ func main() {
 		defer cancel()
 		srv.Shutdown(sctx)
 	}()
-	log.Printf("nPortal listening on http://%s (data: %s)", *listen, *dataDir)
+	log.Printf("nPortal listening on http://%s (data: %s, node checks every %s)", *listen, *dataDir, nodeInterval)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
@@ -72,6 +77,13 @@ func main() {
 func envOr(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
+	}
+	return def
+}
+
+func envDuration(k string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(k)); err == nil {
+		return d
 	}
 	return def
 }

@@ -351,26 +351,3 @@ func parseHostPort(in string, defPort int) (string, int, error) {
 	}
 	return host, port, nil
 }
-
-// versionCore extracts the "2.2.5" part from versions like "v2.2.5-2-g3192".
-func versionCore(v string) [3]int {
-	var out [3]int
-	v = strings.TrimPrefix(v, "v")
-	if i := strings.IndexAny(v, "-+ "); i >= 0 {
-		v = v[:i]
-	}
-	for i, p := range strings.SplitN(v, ".", 3) {
-		out[i], _ = strconv.Atoi(p)
-	}
-	return out
-}
-
-func versionLess(a, b string) bool {
-	x, y := versionCore(a), versionCore(b)
-	for i := range x {
-		if x[i] != y[i] {
-			return x[i] < y[i]
-		}
-	}
-	return false
-}

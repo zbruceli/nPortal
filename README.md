@@ -7,12 +7,12 @@
 
 **Every NKN node you run, on one page you host.**
 
-nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your mining nodes every minute, tracks the rewards they earn, and tells you when one goes offline or falls behind.
+nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your mining nodes every couple of minutes, tracks the rewards they earn, and tells you when one goes offline or falls behind.
 
 ![nPortal](brand/social-preview.png)
 
 - **One static binary** (about 10 MB). It contains the web UI and a pure-Go SQLite driver, so there is no CGO, no runtime to install and no separate database server.
-- **Light on resources**: about 30 MB of RAM and almost no CPU. The SQLite file stays small: node history is about 1 row per node per minute, kept for 30 days.
+- **Light on resources**: about 30 MB of RAM and almost no CPU. The SQLite file stays small: node history is one row per node per check (every 2 minutes by default), kept for 30 days.
 - **No frontend framework or build step**: the UI is one HTML file, one JS file and one CSS file.
 
 ## Features
@@ -27,7 +27,7 @@ nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your
 - **Node page**: overview details, relay-throughput and neighbor charts for 24h, 7d or 30d (offline periods are shaded), 30-day income, the node's rewards, and its live neighbor list.
 - **Wallets**: add, rename or remove a beneficiary wallet. Only the public `NKN…` address is needed.
 - **Wallet page**: balance, value, 30-day income, rewards broken down by node, and the full mining history with paging.
-- **Alerts**: a banner for nodes that are unreachable or returning errors, and warnings for nodes that are syncing, generating an ID, behind the network, short on neighbors, running an outdated version, or attached to a wallet whose data failed to load.
+- **Alerts**: a banner for nodes that are unreachable or returning errors, and warnings for nodes that are syncing, generating an ID, behind the network, short on neighbors, or attached to a wallet whose data failed to load. A node is marked unreachable only after two checks in a row get no answer.
 
 ### How rewards are matched to nodes
 
@@ -37,7 +37,8 @@ Each NKN coinbase transaction records the public key of the node that mined the 
 
 | Data | Source | Refresh |
 |---|---|---|
-| Node status, height, version, relay count, neighbors | Your node's JSON-RPC (`getnodestate`, `getneighbor`) on port 30003 | 60 s |
+| Node status, height, version, relay count | Your node's JSON-RPC (`getnodestate`) on port 30003, spread across the interval, one retry on timeout | 2 min (`-interval`) |
+| Neighbor list | `getneighbor` on your node | 10 min |
 | Network height and version | NKN mainnet seed RPC nodes | 5 min |
 | Wallet balance | `getbalancebyaddr` (your healthy nodes first, then seed nodes) | 10 min |
 | Mining history | `openapi.nkn.org` (incremental; the first sync goes back up to one year) | 10 min |
@@ -55,7 +56,7 @@ Everything lives in one file, `<data dir>/portal.db`, in WAL mode:
 | `nodes` | your nodes (host, port, name, region) and each node's last known public key and version | permanent |
 | `wallets` | your wallets | permanent |
 | `rewards` | coinbase rewards per wallet, with the signer key | permanent (deleted with the wallet) |
-| `node_samples` | per-minute status sample per node: ok, status, height, relay count, neighbors, uptime | 30 days |
+| `node_samples` | status sample per node per check: ok, status, height, relay count, neighbors, uptime | 30 days |
 | `network_samples` | network height, version, global node count and price every 5 min | 1 year |
 
 To back up, run `sqlite3 data/portal.db ".backup backup.db"`, or copy the file while the portal is stopped. You can also inspect the data with any SQLite tool.
@@ -77,6 +78,7 @@ Then open http://127.0.0.1:8080.
 | `-listen` | `PORTAL_LISTEN` | `127.0.0.1:8080` | Use `0.0.0.0:8080` to reach it from other machines |
 | `-data` | `PORTAL_DATA` | `./data` | Directory that holds `portal.db` |
 | `-auth` | `PORTAL_AUTH` | (none) | `user:password` for HTTP basic auth |
+| `-interval` | `PORTAL_INTERVAL` | `2m` | How often each node is checked (minimum `30s`) |
 
 **On a server reachable from the network, always set `-auth`**, and ideally put it behind HTTPS (for example Caddy or nginx), or reach it through an SSH tunnel:
 
