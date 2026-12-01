@@ -278,7 +278,7 @@ func (a *API) nodeDetail(w http.ResponseWriter, r *http.Request) {
 	var daily []day
 	beneficiary := ""
 	if v.PublicKey != "" {
-		rewards = a.store.SignerRewards(v.PublicKey, 200)
+		rewards = a.store.SignerRewards(v.PublicKey, 1000)
 		daily = a.store.Daily("", v.PublicKey)
 		beneficiary = a.store.Beneficiary(v.PublicKey)
 	} else {
@@ -296,7 +296,7 @@ func (a *API) nodeDetail(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-const walletPageSize = 50
+const walletPageSize = 20 // matches the UI page size
 
 func (a *API) walletDetail(w http.ResponseWriter, r *http.Request) {
 	wl, ok := a.store.Wallet(r.PathValue("addr"))

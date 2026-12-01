@@ -7,7 +7,6 @@ const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 let price = 0;
 let lastNet = null;
-let walletPage = 0;
 let nodeRange = '24h';
 
 // ---------- helpers ----------
@@ -68,6 +67,24 @@ const walletLink = (a, name) => `<a href="#/wallet/${esc(a)}" class="mono">${esc
 const scanAddr = (a) => `<a href="${SCAN}/address/${esc(a)}" target="_blank" rel="noopener">nknscan ↗</a>`;
 const scanTx = (h) => `<a class="mono" href="${SCAN}/tx/${esc(h)}" target="_blank" rel="noopener">${esc(short(h, 6))}</a>`;
 const scanBlock = (h) => `<a href="${SCAN}/block/${esc(h)}" target="_blank" rel="noopener">${num(h)}</a>`;
+
+// ---------- paging: lists longer than PAGE rows are split into pages ----------
+const PAGE = 20;
+const pages = {}; // list key -> current page index (reset when the route changes)
+function pageOf(key, total) {
+  const count = Math.max(1, Math.ceil(total / PAGE));
+  pages[key] = Math.min(Math.max(0, pages[key] || 0), count - 1);
+  return { page: pages[key], count };
+}
+const pageSlice = (key, items) => { const { page } = pageOf(key, items.length); return items.slice(page * PAGE, (page + 1) * PAGE); };
+function pager(key, total) {
+  if (total <= PAGE) return '';
+  const { page, count } = pageOf(key, total);
+  const from = page * PAGE + 1, to = Math.min(total, from + PAGE - 1);
+  return `<div class="pager"><span class="muted">${num(from)}–${num(to)} of ${num(total)}</span>
+    <button class="btn ghost sm" data-action="page" data-key="${key}" data-dir="-1" ${page === 0 ? 'disabled' : ''}>‹ Prev</button>
+    <button class="btn ghost sm" data-action="page" data-key="${key}" data-dir="1" ${page >= count - 1 ? 'disabled' : ''}>Next ›</button></div>`;
+}
 
 // ---------- charts (inline SVG) ----------
 function niceMax(v) {
@@ -145,10 +162,10 @@ function renderNetbar(net) {
   price = net.price?.usd || price;
   const ch = net.price?.change24h || 0;
   $('#netbar').innerHTML = [
-    `NKN Price: <b>${net.price?.usd ? usd(net.price.usd) : '—'}</b> ${net.price?.usd ? `<span class="${ch >= 0 ? 'up' : 'muted'}">(${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)</span>` : ''}`,
     `Block Height: <b>${net.height ? num(net.height) : '—'}</b>`,
     `Network Version: <b>${esc(net.version || '—')}</b>`,
     `Global Nodes: <b>${net.globalNodes ? '≈ ' + num(net.globalNodes) : '—'}</b>`,
+    `NKN Price: <b>${net.price?.usd ? usd(net.price.usd) : '—'}</b> ${net.price?.usd ? `<span class="${ch >= 0 ? 'up' : 'muted'}">(${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)</span>` : ''}`,
   ].map((s) => `<span>${s}</span>`).join('');
 }
 
@@ -279,11 +296,11 @@ async function pageNode(id) {
   const rangeTabs = `<span class="tabs">${['24h', '7d', '30d'].map((r) => `<button class="tab${r === d.range ? ' on' : ''}" data-action="range" data-r="${r}">${r}</button>`).join('')}</span>`;
   const kv = (k, v) => `<div>${k}</div><div>${v}</div>`;
   const nbIn = n.neighbors - n.neighborsOut;
-  const nbRows = d.neighbors.slice().sort((a, b) => a.roundTripTime - b.roundTripTime).map((x) => `<tr>
+  const nbRows = pageSlice('nbr', d.neighbors.slice().sort((a, b) => a.roundTripTime - b.roundTripTime)).map((x) => `<tr>
       <td class="mono">${esc((x.addr || '').replace('tcp://', ''))}</td><td class="mono small" title="${esc(x.id)}">${esc(short(x.id, 6))}</td>
       <td>${badge(x.syncState === 'PERSIST_FINISHED' ? 'mining' : (x.syncState || '').toLowerCase(), x.syncState === 'PERSIST_FINISHED' ? 'ok' : 'warn')}</td>
       <td class="num">${num(x.height)}</td><td class="num">${num(x.roundTripTime)} ms</td><td>${x.isOutbound ? 'out' : 'in'}</td><td>${esc(x.ledgerMode || '')}</td></tr>`).join('');
-  const rwRows = d.rewards.map((r) => `<tr><td>${scanBlock(r.h)}</td><td>${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td><td class="num">${nkn(r.a, 4)} NKN</td><td class="num">${usdOf(r.a)}</td></tr>`).join('');
+  const rwRows = pageSlice('nrw', d.rewards).map((r) => `<tr><td>${scanBlock(r.h)}</td><td>${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td><td class="num">${nkn(r.a, 4)} NKN</td><td class="num">${usdOf(r.a)}</td></tr>`).join('');
   app.innerHTML = `
     <h1>${esc(n.display)} ${badge(n.status, n.level)} <span class="sub mono">${esc(n.host)}:${n.port}</span>
       <span class="sub">${n.region ? `<span class="tag">${esc(n.region)}</span>` : ''}</span>
@@ -317,25 +334,24 @@ async function pageNode(id) {
     <div class="gap"></div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Mining Income · Last 30 Days</h2></div><div class="card-b">${barChart(d.daily)}</div></div>
-      <div class="card"><div class="card-h"><h2>Mining Rewards <span class="muted small">(${d.rewards.length}${d.rewards.length >= 200 ? '+' : ''})</span></h2></div>
-        ${rwRows ? `<div class="tbl scroll"><table><thead><tr><th>Block</th><th>Txn Hash</th><th>Age</th><th class="num">Reward</th><th class="num">Value</th></tr></thead><tbody>${rwRows}</tbody></table></div>` : '<div class="empty">No rewards attributed to this node yet.</div>'}</div>
+      <div class="card"><div class="card-h"><h2>Mining Rewards <span class="muted small">(${num(d.rewards.length)})</span></h2></div>
+        ${rwRows ? `<div class="tbl"><table><thead><tr><th>Block</th><th>Txn Hash</th><th>Age</th><th class="num">Reward</th><th class="num">Value</th></tr></thead><tbody>${rwRows}</tbody></table></div>${pager('nrw', d.rewards.length)}` : '<div class="empty">No rewards attributed to this node yet.</div>'}</div>
     </div>
     <div class="gap"></div>
     <div class="card"><div class="card-h"><h2>Neighbors <span class="muted small">(${d.neighbors.length})</span></h2></div>
-      ${nbRows ? `<div class="tbl"><table><thead><tr><th>Address</th><th>ID</th><th>State</th><th class="num">Height</th><th class="num">RTT</th><th>Dir</th><th>Ledger</th></tr></thead><tbody>${nbRows}</tbody></table></div>` : '<div class="empty">No neighbor data.</div>'}</div>`;
+      ${nbRows ? `<div class="tbl"><table><thead><tr><th>Address</th><th>ID</th><th>State</th><th class="num">Height</th><th class="num">RTT</th><th>Dir</th><th>Ledger</th></tr></thead><tbody>${nbRows}</tbody></table></div>${pager('nbr', d.neighbors.length)}` : '<div class="empty">No neighbor data.</div>'}</div>`;
 }
 
 async function pageWallet(addr) {
-  const d = await api('GET', '/wallets/' + encodeURIComponent(addr) + '?page=' + walletPage);
+  const d = await api('GET', '/wallets/' + encodeURIComponent(addr) + '?page=' + (pages.whist || 0));
   if (d.price?.usd) price = d.price.usd;
   if (lastNet) renderNetbar(lastNet);
   else api('GET', '/overview').then((o) => renderNetbar(o.network)).catch(() => {});
   const w = d.wallet;
-  const pages = Math.max(1, Math.ceil(d.total / d.pageSize));
   const rows = d.rewards.map((r) => `<tr><td>${scanBlock(r.h)}</td><td>${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td>
     <td>${r.nodeId ? `<a href="#/node/${esc(r.nodeId)}">${esc(r.nodeName)}</a>` : `<span class="mono small muted" title="${esc(r.pk)}">${esc(short(r.pk, 6))}</span>`}</td>
     <td class="num">${nkn(r.a, 4)} NKN</td><td class="num">${usdOf(r.a)}</td></tr>`).join('');
-  const sig = d.bySigner.map((s) => `<tr><td>${s.nodeId ? `<a href="#/node/${esc(s.nodeId)}">${esc(s.nodeName)}</a>` : '<span class="muted">Not in portal</span>'}</td>
+  const sig = pageSlice('sig', d.bySigner).map((s) => `<tr><td>${s.nodeId ? `<a href="#/node/${esc(s.nodeId)}">${esc(s.nodeName)}</a>` : '<span class="muted">Not in portal</span>'}</td>
     <td class="mono small" title="${esc(s.pk)}">${esc(short(s.pk, 8))}</td><td class="num">${s.n}</td><td class="num">${nkn(s.a, 2)} NKN</td><td class="num">${usdOf(s.a)}</td><td class="nowrap">${ago(s.last)}</td></tr>`).join('');
   app.innerHTML = `
     <h1>${esc(w.name || 'Wallet')} <span class="sub mono">${esc(w.address)}</span>${copyBtn(w.address)}
@@ -351,12 +367,12 @@ async function pageWallet(addr) {
     </div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Mining Income · Last 30 Days</h2></div><div class="card-b">${barChart(d.daily)}</div></div>
-      <div class="card"><div class="card-h"><h2>Rewards by Node · 30d</h2></div>${sig ? `<div class="tbl"><table><thead><tr><th>Node</th><th>Signer Key</th><th class="num">Blocks</th><th class="num">Mined</th><th class="num">Value</th><th>Last</th></tr></thead><tbody>${sig}</tbody></table></div>` : '<div class="empty">No rewards in the last 30 days.</div>'}</div>
+      <div class="card"><div class="card-h"><h2>Rewards by Node · 30d</h2></div>${sig ? `<div class="tbl"><table><thead><tr><th>Node</th><th>Signer Key</th><th class="num">Blocks</th><th class="num">Mined</th><th class="num">Value</th><th>Last</th></tr></thead><tbody>${sig}</tbody></table></div>${pager('sig', d.bySigner.length)}` : '<div class="empty">No rewards in the last 30 days.</div>'}</div>
     </div>
     <div class="gap"></div>
     <div class="card"><div class="card-h"><h2>Mining History</h2><span class="muted small">${num(d.total)} coinbase rewards</span></div>
       ${rows ? `<div class="tbl"><table><thead><tr><th>Block</th><th>Txn Hash</th><th>Age</th><th>Mined By</th><th class="num">Reward</th><th class="num">Value</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="pager"><span class="muted">Page ${walletPage + 1} of ${pages}</span><button class="btn ghost sm" data-action="wpage" data-dir="-1" ${walletPage === 0 ? 'disabled' : ''}>‹ Prev</button><button class="btn ghost sm" data-action="wpage" data-dir="1" ${walletPage >= pages - 1 ? 'disabled' : ''}>Next ›</button></div>`
+      ${pager('whist', d.total)}`
         : `<div class="empty">${w.syncing ? 'Syncing mining history from the NKN open API…' : 'No mining rewards found in the last year.'}</div>`}</div>`;
 }
 
@@ -453,7 +469,7 @@ const actions = {
     text: 'Remove this wallet and its cached mining history from the portal?',
     onSubmit: async () => { await api('DELETE', '/wallets/' + el.dataset.id); if (el.dataset.back) location.hash = '#/'; },
   }),
-  wpage: (el) => { walletPage = Math.max(0, walletPage + Number(el.dataset.dir)); render(true); },
+  page: (el) => { pages[el.dataset.key] = (pages[el.dataset.key] || 0) + Number(el.dataset.dir); render(true); },
   range: (el) => { nodeRange = el.dataset.r; render(true); },
 };
 
@@ -483,6 +499,6 @@ $('#refresh').addEventListener('click', async (e) => {
   }
 });
 
-window.addEventListener('hashchange', () => { walletPage = 0; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { for (const k in pages) delete pages[k]; render(); window.scrollTo(0, 0); });
 setInterval(() => { if (!document.hidden && !dlg.open) render(true); }, REFRESH_MS);
 render();

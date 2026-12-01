@@ -1,7 +1,7 @@
 {
   "name": "nPortal",
   "short_name": "nPortal",
-  "description": "Self-hosted dashboard for NKN mining nodes",
+  "description": "NKN miner's self-hosted portal",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F4F6F9",

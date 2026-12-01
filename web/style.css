@@ -23,6 +23,9 @@ a:hover{text-decoration:underline}
 .bar{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
 .logo{display:flex;align-items:center;color:var(--fg)}
 .logo svg{height:30px;width:auto;display:block}
+.logo:hover{text-decoration:none}
+.tagline{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);color:var(--muted);font-size:13px;white-space:nowrap}
+@media (max-width:860px){.tagline{display:none}}
 .logo .tile{fill:#0F1B2D}
 .logo:hover{text-decoration:none}
 nav{display:flex;align-items:center;gap:4px}
