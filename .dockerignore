@@ -10,3 +10,6 @@ nportal
 README.md
 Dockerfile
 docker-compose.yml
+brand
+docs
+HOW-IT-WORKS.md

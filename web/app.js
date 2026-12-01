@@ -371,6 +371,7 @@ function relaySeries(hist) {
 
 async function pageNode(id) {
   const d = await api('GET', '/nodes/' + encodeURIComponent(id) + '?range=' + nodeRange);
+  if (d.network?.price?.usd) price = d.network.price.usd;
   if (lastNet) renderNetbar(lastNet);
   else api('GET', '/overview').then((o) => renderNetbar(o.network)).catch(() => {});
   const n = d.node;
