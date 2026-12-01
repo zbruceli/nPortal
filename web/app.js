@@ -181,11 +181,63 @@ function alertsBox(alerts) {
   return `<div class="alerts ${errs ? 'a-err' : 'a-warn'}" role="alert"><div class="ah">${head}</div><ul>${items}</ul></div>`;
 }
 
+// ---------- sortable tables ----------
+// Sort choice per table ("nodes", "wallets"), kept in localStorage so it survives refreshes.
+const sorts = (() => { try { return JSON.parse(localStorage.getItem('nportal.sort') || '{}'); } catch { return {}; } })();
+const LEVEL_RANK = { err: 0, warn: 1, ok: 2 };
+const NODE_COLS = {
+  name: { get: (n) => n.display },
+  region: { get: (n) => n.region },
+  status: { get: (n) => (LEVEL_RANK[n.level] ?? 1) * 100 + (n.status === 'mining' ? 0 : 1) },
+  version: { get: (n) => n.version },
+  height: { get: (n) => n.height, num: true },
+  relay: { get: (n) => (n.status === 'unreachable' ? null : n.relayRecent || n.relayPerHour), num: true },
+  neighbors: { get: (n) => (n.status === 'unreachable' ? null : n.neighbors), num: true },
+  uptime: { get: (n) => (n.status === 'unreachable' ? null : n.uptime), num: true },
+  mined: { get: (n) => n.rewards30d, num: true },
+  last: { get: (n) => n.lastReward || null, num: true },
+};
+const WALLET_COLS = {
+  name: { get: (w) => w.name || w.address },
+  balance: { get: (w) => (w.updated ? w.balance : null), num: true },
+  mined: { get: (w) => w.rewards30d, num: true },
+  blocks: { get: (w) => w.blocks30d, num: true },
+  last: { get: (w) => w.lastReward || null, num: true },
+};
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+function sortRows(table, rows, cols) {
+  const st = sorts[table];
+  const col = st && cols[st.key];
+  if (!col) return rows;
+  const dir = st.dir === 'desc' ? -1 : 1;
+  return rows.slice().sort((a, b) => {
+    const x = col.get(a), y = col.get(b);
+    const ex = x == null || x === '', ey = y == null || y === '';
+    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1; // empty values always last
+    return dir * (col.num ? x - y : collator.compare(String(x), String(y)));
+  });
+}
+// Header cell: a button that cycles the sort (numbers start high-to-low, text A–Z), then back to added order.
+function sortTh(table, cols, key, label, cls = '', title = '') {
+  const st = sorts[table] || {};
+  const on = st.key === key;
+  const aria = on ? (st.dir === 'desc' ? 'descending' : 'ascending') : 'none';
+  return `<th class="${cls}" aria-sort="${aria}"${title ? ` title="${esc(title)}"` : ''}><button class="sort${on ? ' on' : ''}" data-action="sort" data-t="${table}" data-k="${key}">${label}<span class="arr" aria-hidden="true">${on ? (st.dir === 'desc' ? '↓' : '↑') : '↕'}</span></button></th>`;
+}
+function cycleSort(table, key, num) {
+  const st = sorts[table];
+  const first = num ? 'desc' : 'asc', second = num ? 'asc' : 'desc';
+  if (!st || st.key !== key) sorts[table] = { key, dir: first };
+  else if (st.dir === first) sorts[table] = { key, dir: second };
+  else delete sorts[table];
+  try { localStorage.setItem('nportal.sort', JSON.stringify(sorts)); } catch {}
+}
+
 function nodesTable(nodes, opts = {}) {
   if (!nodes.length) return `<div class="empty"><p>No mining nodes yet. Add them by IP address to see their status here.</p><button class="btn" data-action="add-node">+ Add nodes</button></div>`;
   const full = !opts.compact;
   const down = (n) => n.status === 'unreachable';
-  const rows = nodes.map((n) => `<tr>
+  const rows = sortRows('nodes', nodes, NODE_COLS).map((n) => `<tr>
     <td><a href="#/node/${esc(n.id)}"><b>${esc(n.display)}</b></a><div class="muted small">${esc(n.host)}${n.port !== 30003 ? ':' + n.port : ''}${!full && n.region ? ' · ' + esc(n.region) : ''}</div></td>
     ${full ? `<td class="opt">${n.region ? esc(n.region) : '<span class="muted">—</span>'}</td>` : ''}
     <td title="${esc(n.message || '')}">${badge(n.status, n.level)}${full && n.level !== 'ok' && n.message ? `<div class="muted small trunc opt">${esc(n.message)}</div>` : ''}</td>
@@ -198,14 +250,18 @@ function nodesTable(nodes, opts = {}) {
     <td class="nowrap opt">${n.lastReward ? ago(n.lastReward) : '<span class="muted">—</span>'}</td>
     ${full ? `<td class="nowrap right opt"><button class="icon" data-action="edit-node" data-id="${esc(n.id)}" title="Edit">✎</button><button class="icon del" data-action="del-node" data-id="${esc(n.id)}" title="Remove">✕</button></td>` : ''}
   </tr>`).join('');
-  return `<div class="tbl"><table><thead><tr><th>Node</th>${full ? '<th class="opt">Region</th>' : ''}<th>Status</th><th class="opt">Version</th><th class="num opt">Height</th><th class="num opt" title="Messages relayed per hour (last hour)">Relay / hr</th><th class="num opt">Neighbors</th><th class="num opt">Uptime</th><th class="num">Mined 30d (NKN)</th><th class="opt">Last Reward</th>${full ? '<th class="opt"></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const th = (k, label, cls, title) => sortTh('nodes', NODE_COLS, k, label, cls, title);
+  const head = th('name', 'Node') + (full ? th('region', 'Region', 'opt') : '') + th('status', 'Status') + th('version', 'Version', 'opt')
+    + th('height', 'Height', 'num opt') + th('relay', 'Relay / hr', 'num opt', 'Messages relayed per hour (last hour)') + th('neighbors', 'Neighbors', 'num opt')
+    + th('uptime', 'Uptime', 'num opt') + th('mined', 'Mined 30d (NKN)', 'num') + th('last', 'Last Reward', 'opt') + (full ? '<th class="opt"></th>' : '');
+  return `<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function walletsTable(wallets, compact = false) {
   if (!wallets.length) return `<div class="empty"><p>No wallets yet. Add the wallet your nodes mine to, to see balances and rewards.</p><button class="btn" data-action="add-wallet">+ Add wallet</button></div>`;
   const bal = (w) => (w.updated ? nkn(w.balance, compact ? 2 : 4) + ' <span class="muted small">NKN</span>' : w.syncing ? '<span class="muted">syncing…</span>' : '—');
   const last = (w) => (w.lastReward ? ago(w.lastReward) : w.syncing ? '<span class="muted">syncing…</span>' : '—') + (w.error ? ` <span class="warn-t small" title="${esc(w.error)}">· sync error</span>` : '');
-  const rows = wallets.map((w) => `<tr>
+  const rows = sortRows('wallets', wallets, WALLET_COLS).map((w) => `<tr>
     <td>${w.name ? `<a href="#/wallet/${esc(w.address)}"><b>${esc(w.name)}</b></a><div>` : '<div>'}${walletLink(w.address, short(w.address, compact ? 6 : 10))}${copyBtn(w.address)}</div></td>
     ${compact
       ? `<td class="num">${bal(w)}<div class="muted small">${w.updated ? usdOf(w.balance) : ''}</div></td>
@@ -217,9 +273,11 @@ function walletsTable(wallets, compact = false) {
     <td class="nowrap opt">${last(w)}</td>`}
     ${compact ? '' : `<td class="nowrap right opt"><button class="icon" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}" title="Rename">✎</button><button class="icon del" data-action="del-wallet" data-id="${esc(w.address)}" title="Remove">✕</button></td>`}
   </tr>`).join('');
+  const th = (k, label, cls) => sortTh('wallets', WALLET_COLS, k, label, cls);
   const head = compact
-    ? '<th>Wallet</th><th class="num">Balance</th><th class="num">Mined (30d)</th>'
-    : '<th>Wallet</th><th class="num">Balance</th><th class="num opt">Value</th><th class="num">Mined 30d</th><th class="num opt">Blocks (30d)</th><th class="opt">Last Reward</th><th class="opt"></th>';
+    ? th('name', 'Wallet') + th('balance', 'Balance', 'num') + th('mined', 'Mined (30d)', 'num')
+    : th('name', 'Wallet') + th('balance', 'Balance', 'num') + th('balance', 'Value', 'num opt') + th('mined', 'Mined 30d', 'num')
+      + th('blocks', 'Blocks (30d)', 'num opt') + th('last', 'Last Reward', 'opt') + '<th class="opt"></th>';
   return `<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -528,6 +586,11 @@ const actions = {
   }),
   page: (el) => { pages[el.dataset.key] = (pages[el.dataset.key] || 0) + Number(el.dataset.dir); render(true); },
   range: (el) => { nodeRange = el.dataset.r; render(true); },
+  sort: (el) => {
+    const cols = el.dataset.t === 'nodes' ? NODE_COLS : WALLET_COLS;
+    cycleSort(el.dataset.t, el.dataset.k, cols[el.dataset.k]?.num);
+    render(true);
+  },
 };
 
 document.addEventListener('click', (e) => {
