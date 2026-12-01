@@ -106,13 +106,13 @@ func isLoopback(addr string) bool {
 func staticHandler(static fs.FS) http.Handler {
 	files := http.FileServerFS(static)
 	sum := sha256.New()
-	for _, f := range []string{"app.js", "style.css"} {
+	for _, f := range []string{"app.js", "style.css", "theme.js"} {
 		b, _ := fs.ReadFile(static, f)
 		sum.Write(b)
 	}
 	ver := hex.EncodeToString(sum.Sum(nil))[:10]
 	idx, _ := fs.ReadFile(static, "index.html")
-	idx = []byte(strings.NewReplacer(`app.js"`, `app.js?v=`+ver+`"`, `style.css"`, `style.css?v=`+ver+`"`).Replace(string(idx)))
+	idx = []byte(strings.NewReplacer(`app.js"`, `app.js?v=`+ver+`"`, `style.css"`, `style.css?v=`+ver+`"`, `theme.js"`, `theme.js?v=`+ver+`"`).Replace(string(idx)))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

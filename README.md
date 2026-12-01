@@ -9,18 +9,24 @@
 
 nPortal is a small, self-hosted dashboard for NKN mainnet miners. It checks your nodes every couple of minutes, tracks the rewards they earn, and tells you when one goes offline or falls behind.
 
-![nPortal dashboard](brand/screenshots/dashboard.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="brand/screenshots/dashboard-dark.png"><img src="brand/screenshots/dashboard-light.png" alt="nPortal dashboard"></picture>
 
 ## Features
 
 - **Dashboard**: NKN price, global node count, your share of the network, 30-day income, wallet balances, and alerts for nodes that need attention.
 - **Nodes**: add nodes by IP address, with an optional name and region. See each node's status, software version, block height, relay throughput, neighbors, uptime and rewards.
 - **Wallets**: add your payout wallets by public address to see balances and full mining history. Rewards are matched to the node that mined them automatically.
-- **Light**: one ~10 MB binary with the UI and SQLite built in. It uses about 30 MB of RAM and works on a laptop, a Raspberry Pi or a cloud server.
+- **Light and dark themes**: follows your system by default, or pick one with the switch in the header.
+- **Small**: one ~10 MB binary with the UI and SQLite built in. It uses about 30 MB of RAM and works on a laptop, a Raspberry Pi or a cloud server.
 
-| Node details | Wallet details | On a phone |
-|---|---|---|
-| ![Node page](brand/screenshots/node.png) | ![Wallet page](brand/screenshots/wallet.png) | ![Phone view](brand/screenshots/phone.png) |
+<table>
+  <tr><th>Node details</th><th>Wallet details</th><th>On a phone</th></tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="brand/screenshots/node-dark.png"><img src="brand/screenshots/node-light.png" alt="Node page"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="brand/screenshots/wallet-dark.png"><img src="brand/screenshots/wallet-light.png" alt="Wallet page"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="brand/screenshots/phone-dark.png"><img src="brand/screenshots/phone-light.png" alt="Phone view"></picture></td>
+  </tr>
+</table>
 
 <sub>Screenshots use invented demo data.</sub>
 

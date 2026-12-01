@@ -1,8 +1,12 @@
-// Demo data for README screenshots. Loaded before app.js by brand/screenshots/render.sh;
+// Demo data for README screenshots. Loaded before theme.js and app.js by brand/screenshots/render.sh;
 // it replaces fetch('/api/...') with invented data. Nothing here is real: IPs are from the
 // documentation ranges (RFC 5737), and keys, addresses and amounts are random.
 'use strict';
 (() => {
+  // ?theme=light|dark picks the theme for a screenshot (theme.js reads it from storage).
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme) localStorage.setItem('nportal.theme', theme);
+
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const hex = (n) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]).join('');

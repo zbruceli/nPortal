@@ -64,7 +64,7 @@ brand/      logo, colors, social preview, README screenshots
 docs/       landing page (GitHub Pages, served from docs/)
 ```
 
-The UI is plain JavaScript: a hash router, inline SVG charts and no dependencies. Static files are embedded in the binary and served with content-hash cache busting.
+The UI is plain JavaScript: a hash router, inline SVG charts and no dependencies. `web/theme.js` runs before the page draws and sets `data-theme` on `<html>` from the saved choice (Auto, Light or Dark, kept in the browser's local storage). Colors are CSS variables in `style.css`, with one dark block for "Dark" and an identical one for "Auto" on a dark system. Static files are embedded in the binary and served with content-hash cache busting.
 
 ## API
 
