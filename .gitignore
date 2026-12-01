@@ -1,0 +1,20 @@
+# Build output
+/nkn-miner-portal
+/nkn-miner-portal.exe
+/dist/
+
+# Runtime data (SQLite database holds your node IPs and wallet addresses)
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Local / editor / OS files
+/.claude/
+.env
+.env.*
+.idea/
+.vscode/
+*.swp
+.DS_Store
