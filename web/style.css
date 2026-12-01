@@ -199,3 +199,22 @@ th .sort .arr{font-size:11px;opacity:.35}
 th .sort.on{color:var(--fg)}
 th .sort.on .arr{opacity:1;color:var(--accent)}
 th.num .sort{flex-direction:row-reverse}
+/* table width safety: long names/messages clip to one line (full text on hover) */
+.clip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-name .clip{max-width:170px}
+.c-region .clip{max-width:110px}
+.c-status{white-space:nowrap}
+.c-status .clip{max-width:130px}
+/* edit/remove stay visible even if the table scrolls sideways */
+.c-act{position:sticky;right:0;background:var(--card)}
+tbody tr:hover .c-act{background:var(--line2)}
+th.c-act{background:var(--line2)}
+@media (max-width:640px){.c-name .clip{max-width:110px}}
+.c-name.sm .clip{max-width:120px}
+.clip-inline{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+h1 .clip-title{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){
+  th,td{padding-left:6px;padding-right:6px}
+  td.num .small{white-space:normal}
+  .stat .v{font-size:17px}
+}

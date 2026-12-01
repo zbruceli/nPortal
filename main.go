@@ -139,7 +139,11 @@ func staticHandler(static fs.FS) http.Handler {
 func sameOrigin(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			// HTML forms can only POST, and only with form content types, so requiring
+			// JSON blocks forged creates/edits. DELETE (and PUT) cannot be sent cross-site
+			// without a CORS preflight, which this server never approves.
+			hasBody := r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch
+			if hasBody && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 				http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
 				return
 			}

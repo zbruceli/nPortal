@@ -36,9 +36,9 @@ const fmtTime = (t) => new Date(t * 1000).toLocaleString();
 
 async function api(method, path, body) {
   const opt = { method, headers: {} };
-  if (body !== undefined) {
+  if (method !== 'GET') {
     opt.headers['Content-Type'] = 'application/json';
-    opt.body = JSON.stringify(body);
+    opt.body = JSON.stringify(body ?? {});
   }
   const r = await fetch('/api' + path, opt);
   const data = await r.json().catch(() => ({}));
@@ -192,7 +192,6 @@ const NODE_COLS = {
   version: { get: (n) => n.version },
   height: { get: (n) => n.height, num: true },
   relay: { get: (n) => (n.status === 'unreachable' ? null : n.relayRecent || n.relayPerHour), num: true },
-  neighbors: { get: (n) => (n.status === 'unreachable' ? null : n.neighbors), num: true },
   uptime: { get: (n) => (n.status === 'unreachable' ? null : n.uptime), num: true },
   mined: { get: (n) => n.rewards30d, num: true },
   last: { get: (n) => n.lastReward || null, num: true },
@@ -238,22 +237,21 @@ function nodesTable(nodes, opts = {}) {
   const full = !opts.compact;
   const down = (n) => n.status === 'unreachable';
   const rows = sortRows('nodes', nodes, NODE_COLS).map((n) => `<tr>
-    <td><a href="#/node/${esc(n.id)}"><b>${esc(n.display)}</b></a><div class="muted small">${esc(n.host)}${n.port !== 30003 ? ':' + n.port : ''}${!full && n.region ? ' · ' + esc(n.region) : ''}</div></td>
-    ${full ? `<td class="opt">${n.region ? esc(n.region) : '<span class="muted">—</span>'}</td>` : ''}
-    <td title="${esc(n.message || '')}">${badge(n.status, n.level)}${full && n.level !== 'ok' && n.message ? `<div class="muted small trunc opt">${esc(n.message)}</div>` : ''}</td>
+    <td class="c-name"><a class="clip" href="#/node/${esc(n.id)}" title="${esc(n.display)}"><b>${esc(n.display)}</b></a><div class="clip muted small" title="${esc(n.host)}${!full && n.region ? ' · ' + esc(n.region) : ''}">${esc(n.host)}${n.port !== 30003 ? ':' + n.port : ''}${!full && n.region ? ' · ' + esc(n.region) : ''}</div></td>
+    ${full ? `<td class="opt c-region">${n.region ? `<div class="clip" title="${esc(n.region)}">${esc(n.region)}</div>` : '<span class="muted">—</span>'}</td>` : ''}
+    <td class="c-status" title="${esc(n.message || '')}">${badge(n.status, n.level)}${full && n.level !== 'ok' && n.message ? `<div class="clip muted small opt">${esc(n.message)}</div>` : ''}</td>
     <td class="mono nowrap opt">${esc(n.version || '—')}</td>
     <td class="num opt">${n.height ? num(n.height) : '—'}${n.lag > 10 ? `<div class="small warn-t">${num(n.lag)} behind</div>` : ''}</td>
     <td class="num opt">${!down(n) && (n.relayRecent || n.relayPerHour) ? num(n.relayRecent || n.relayPerHour) : '—'}</td>
-    <td class="num opt">${down(n) ? '—' : num(n.neighbors)}</td>
     <td class="num opt">${n.uptime && !down(n) ? dur(n.uptime) : '—'}</td>
     <td class="num">${n.blocks30d ? `${nkn(n.rewards30d)}<div class="muted small">${n.blocks30d} block${n.blocks30d > 1 ? 's' : ''}</div>` : '<span class="muted">—</span>'}</td>
     <td class="nowrap opt">${n.lastReward ? ago(n.lastReward) : '<span class="muted">—</span>'}</td>
-    ${full ? `<td class="nowrap right opt"><button class="icon" data-action="edit-node" data-id="${esc(n.id)}" title="Edit">✎</button><button class="icon del" data-action="del-node" data-id="${esc(n.id)}" title="Remove">✕</button></td>` : ''}
+    ${full ? `<td class="nowrap right opt c-act"><button class="icon" data-action="edit-node" data-id="${esc(n.id)}" title="Edit">✎</button><button class="icon del" data-action="del-node" data-id="${esc(n.id)}" title="Remove">✕</button></td>` : ''}
   </tr>`).join('');
   const th = (k, label, cls, title) => sortTh('nodes', NODE_COLS, k, label, cls, title);
   const head = th('name', 'Node') + (full ? th('region', 'Region', 'opt') : '') + th('status', 'Status') + th('version', 'Version', 'opt')
-    + th('height', 'Height', 'num opt') + th('relay', 'Relay / hr', 'num opt', 'Messages relayed per hour (last hour)') + th('neighbors', 'Neighbors', 'num opt')
-    + th('uptime', 'Uptime', 'num opt') + th('mined', 'Mined 30d (NKN)', 'num') + th('last', 'Last Reward', 'opt') + (full ? '<th class="opt"></th>' : '');
+    + th('height', 'Height', 'num opt') + th('relay', 'Relay / hr', 'num opt', 'Messages relayed per hour (last hour)')
+    + th('uptime', 'Uptime', 'num opt') + th('mined', 'Mined 30d', 'num', 'NKN mined in the last 30 days') + th('last', 'Last Reward', 'opt') + (full ? '<th class="opt c-act"></th>' : '');
   return `<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -262,7 +260,7 @@ function walletsTable(wallets, compact = false) {
   const bal = (w) => (w.updated ? nkn(w.balance, compact ? 2 : 4) + ' <span class="muted small">NKN</span>' : w.syncing ? '<span class="muted">syncing…</span>' : '—');
   const last = (w) => (w.lastReward ? ago(w.lastReward) : w.syncing ? '<span class="muted">syncing…</span>' : '—') + (w.error ? ` <span class="warn-t small" title="${esc(w.error)}">· sync error</span>` : '');
   const rows = sortRows('wallets', wallets, WALLET_COLS).map((w) => `<tr>
-    <td>${w.name ? `<a href="#/wallet/${esc(w.address)}"><b>${esc(w.name)}</b></a><div>` : '<div>'}${walletLink(w.address, short(w.address, compact ? 6 : 10))}${copyBtn(w.address)}</div></td>
+    <td class="c-name">${w.name ? `<a class="clip" href="#/wallet/${esc(w.address)}" title="${esc(w.name)}"><b>${esc(w.name)}</b></a><div>` : '<div>'}${walletLink(w.address, short(w.address, compact ? 6 : 10))}${copyBtn(w.address)}</div></td>
     ${compact
       ? `<td class="num">${bal(w)}<div class="muted small">${w.updated ? usdOf(w.balance) : ''}</div></td>
     <td class="num">${nkn(w.rewards30d)} <span class="muted small">NKN</span><div class="muted small">${num(w.blocks30d)} blocks · ${last(w)}</div></td>`
@@ -271,13 +269,13 @@ function walletsTable(wallets, compact = false) {
     <td class="num">${nkn(w.rewards30d)} <span class="muted small">NKN</span></td>
     <td class="num opt">${num(w.blocks30d)}</td>
     <td class="nowrap opt">${last(w)}</td>`}
-    ${compact ? '' : `<td class="nowrap right opt"><button class="icon" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}" title="Rename">✎</button><button class="icon del" data-action="del-wallet" data-id="${esc(w.address)}" title="Remove">✕</button></td>`}
+    ${compact ? '' : `<td class="nowrap right opt c-act"><button class="icon" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}" title="Rename">✎</button><button class="icon del" data-action="del-wallet" data-id="${esc(w.address)}" title="Remove">✕</button></td>`}
   </tr>`).join('');
   const th = (k, label, cls) => sortTh('wallets', WALLET_COLS, k, label, cls);
   const head = compact
     ? th('name', 'Wallet') + th('balance', 'Balance', 'num') + th('mined', 'Mined (30d)', 'num')
     : th('name', 'Wallet') + th('balance', 'Balance', 'num') + th('balance', 'Value', 'num opt') + th('mined', 'Mined 30d', 'num')
-      + th('blocks', 'Blocks (30d)', 'num opt') + th('last', 'Last Reward', 'opt') + '<th class="opt"></th>';
+      + th('blocks', 'Blocks (30d)', 'num opt') + th('last', 'Last Reward', 'opt') + '<th class="opt c-act"></th>';
   return `<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -289,7 +287,7 @@ function rewardsFeed(list, wallets = []) {
     return `<div class="empty">${msg}</div>`;
   }
   return `<ul class="feed">${list.map((r) => `<li>
-    <div class="t"><div>Block ${scanBlock(r.h)}</div><div class="muted small">${ago(r.t)}${r.nodeId ? ` · <a href="#/node/${esc(r.nodeId)}">${esc(r.nodeName)}</a>` : ''}</div></div>
+    <div class="t"><div>Block ${scanBlock(r.h)}</div><div class="muted small">${ago(r.t)}${r.nodeId ? ` · <a class="clip-inline" href="#/node/${esc(r.nodeId)}" title="${esc(r.nodeName)}">${esc(r.nodeName)}</a>` : ''}</div></div>
     <div class="right nowrap"><b>${nkn(r.a, 2)}</b> <span class="muted small">NKN</span></div>
   </li>`).join('')}</ul>`;
 }
@@ -386,7 +384,7 @@ async function pageNode(id) {
       <td class="num opt">${num(x.height)}</td><td class="num">${num(x.roundTripTime)} ms</td><td class="opt">${x.isOutbound ? 'out' : 'in'}</td><td class="opt">${esc(x.ledgerMode || '')}</td></tr>`).join('');
   const rwRows = pageSlice('nrw', d.rewards).map((r) => `<tr><td>${scanBlock(r.h)}</td><td class="opt">${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td><td class="num">${nkn(r.a, 4)} NKN</td><td class="num opt">${usdOf(r.a)}</td></tr>`).join('');
   app.innerHTML = `
-    <h1>${esc(n.display)} ${badge(n.status, n.level)} <span class="sub mono">${esc(n.host)}:${n.port}</span>
+    <h1><span class="clip-title" title="${esc(n.display)}">${esc(n.display)}</span> ${badge(n.status, n.level)} <span class="sub mono">${esc(n.host)}:${n.port}</span>
       <span class="sub">${n.region ? `<span class="tag">${esc(n.region)}</span>` : ''}</span>
       <span class="sub"><button class="btn ghost sm" data-action="edit-node" data-id="${esc(n.id)}">Edit</button> <button class="btn ghost sm" data-action="del-node" data-id="${esc(n.id)}" data-back="1">Remove</button></span></h1>
     ${n.level !== 'ok' && n.message ? alertsBox([{ level: n.level, kind: 'node', id: n.id, name: n.display, status: n.status, message: n.message, since: n.since }]) : ''}
@@ -433,12 +431,12 @@ async function pageWallet(addr) {
   else api('GET', '/overview').then((o) => renderNetbar(o.network)).catch(() => {});
   const w = d.wallet;
   const rows = d.rewards.map((r) => `<tr><td>${scanBlock(r.h)}</td><td class="opt">${scanTx(r.tx)}</td><td class="nowrap" title="${esc(fmtTime(r.t))}">${ago(r.t)}</td>
-    <td class="opt">${r.nodeId ? `<a href="#/node/${esc(r.nodeId)}">${esc(r.nodeName)}</a>` : `<span class="mono small muted" title="${esc(r.pk)}">${esc(short(r.pk, 6))}</span>`}</td>
+    <td class="opt c-name">${r.nodeId ? `<a class="clip" href="#/node/${esc(r.nodeId)}" title="${esc(r.nodeName)}">${esc(r.nodeName)}</a>` : `<span class="mono small muted" title="${esc(r.pk)}">${esc(short(r.pk, 6))}</span>`}</td>
     <td class="num">${nkn(r.a, 4)} NKN</td><td class="num opt">${usdOf(r.a)}</td></tr>`).join('');
-  const sig = pageSlice('sig', d.bySigner).map((s) => `<tr><td>${s.nodeId ? `<a href="#/node/${esc(s.nodeId)}">${esc(s.nodeName)}</a>` : '<span class="muted">Not in portal</span>'}</td>
-    <td class="mono small opt" title="${esc(s.pk)}">${esc(short(s.pk, 8))}</td><td class="num">${s.n}</td><td class="num">${nkn(s.a, 2)} NKN</td><td class="num opt">${usdOf(s.a)}</td><td class="nowrap opt">${ago(s.last)}</td></tr>`).join('');
+  const sig = pageSlice('sig', d.bySigner).map((s) => `<tr><td class="c-name sm">${s.nodeId ? `<a class="clip" href="#/node/${esc(s.nodeId)}" title="${esc(s.nodeName)}">${esc(s.nodeName)}</a>` : '<span class="muted">Not in portal</span>'}</td>
+    <td class="mono small opt nowrap" title="${esc(s.pk)}">${esc(short(s.pk, 4))}</td><td class="num">${s.n}</td><td class="num">${nkn(s.a, 2)} NKN</td><td class="num opt">${usdOf(s.a)}</td><td class="nowrap opt">${ago(s.last)}</td></tr>`).join('');
   app.innerHTML = `
-    <h1>${esc(w.name || 'Wallet')} <span class="sub mono">${esc(w.address)}</span>${copyBtn(w.address)}
+    <h1><span class="clip-title" title="${esc(w.name || 'Wallet')}">${esc(w.name || 'Wallet')}</span> <span class="sub mono">${esc(w.address)}</span>${copyBtn(w.address)}
       <span class="sub">${scanAddr(w.address)} · <button class="btn ghost sm" data-action="edit-wallet" data-id="${esc(w.address)}" data-name="${esc(w.name)}">Rename</button> <button class="btn ghost sm" data-action="del-wallet" data-id="${esc(w.address)}" data-back="1">Remove</button></span></h1>
     ${w.error ? alertsBox([{ level: 'warn', kind: 'wallet', id: w.address, name: w.name || 'wallet', status: 'error', message: w.error }]) : ''}
     <div class="stats">
@@ -495,7 +493,7 @@ function openDialog({ title, fields = [], text = '', ok = 'Save', busy = 'Saving
     <label for="f-${f.name}">${esc(f.label)} ${f.optional ? '<span>(optional)</span>' : ''}</label>
     ${f.multi
       ? `<textarea id="f-${f.name}" name="${f.name}" rows="4" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''} autocomplete="off" spellcheck="false">${esc(f.value || '')}</textarea>`
-      : `<input id="f-${f.name}" name="${f.name}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''} autocomplete="off" spellcheck="false">`}
+      : `<input id="f-${f.name}" name="${f.name}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''} ${f.max ? `maxlength="${f.max}"` : ''} autocomplete="off" spellcheck="false">`}
     ${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ''}`).join('');
   $('#dlg-err').textContent = '';
   const okBtn = $('#dlg-ok');
@@ -529,8 +527,8 @@ $('#dlg-form').addEventListener('submit', async (e) => {
 
 const nodeFields = (n = {}) => [
   { name: 'host', label: 'IP address', value: n.host ? n.host + (n.port && n.port !== 30003 ? ':' + n.port : '') : '', placeholder: '203.0.113.10', required: true, hint: 'Node JSON-RPC port 30003 is used by default; append :port if different.' },
-  { name: 'name', label: 'Name', value: n.name, placeholder: 'e.g. node-01', optional: true },
-  { name: 'region', label: 'Region', value: n.region, placeholder: 'e.g. US-East, Frankfurt, Home', optional: true },
+  { name: 'name', label: 'Name', value: n.name, placeholder: 'e.g. node-01', optional: true, max: 64 },
+  { name: 'region', label: 'Region', value: n.region, placeholder: 'e.g. US-East, Frankfurt, Home', optional: true, max: 64 },
 ];
 
 const actions = {
@@ -539,8 +537,8 @@ const actions = {
     fields: [
       { name: 'host', label: 'IP addresses', multi: true, required: true, placeholder: '203.0.113.10\n203.0.113.11:30003',
         hint: 'One per line, or separated by commas. Port 30003 is used unless you add :port. This machine must be able to reach that port.' },
-      { name: 'name', label: 'Name', placeholder: 'e.g. node-01', optional: true, hint: 'Used when adding a single node. You can rename nodes later.' },
-      { name: 'region', label: 'Region', placeholder: 'e.g. US-East, Frankfurt, Home', optional: true },
+      { name: 'name', label: 'Name', placeholder: 'e.g. node-01', optional: true, max: 64, hint: 'Used when adding a single node. You can rename nodes later.' },
+      { name: 'region', label: 'Region', placeholder: 'e.g. US-East, Frankfurt, Home', optional: true, max: 64 },
     ],
     onSubmit: async (v) => {
       const hosts = [...new Set(v.host.split(/[\s,;]+/).map((h) => h.trim()).filter(Boolean))];
@@ -571,12 +569,12 @@ const actions = {
     title: 'Add Mining Wallet', ok: 'Add Wallet',
     fields: [
       { name: 'address', label: 'Wallet address', placeholder: 'NKN…', required: true, hint: 'The beneficiary address your nodes mine to. Only the public address is needed. Never enter keys or passwords.' },
-      { name: 'name', label: 'Name', placeholder: 'e.g. Main mining wallet', optional: true },
+      { name: 'name', label: 'Name', placeholder: 'e.g. Main mining wallet', optional: true, max: 64 },
     ],
     onSubmit: async (v) => { await api('POST', '/wallets', v); flash('Wallet added. Loading its reward history…'); },
   }),
   'edit-wallet': (el) => openDialog({
-    title: 'Rename Wallet', fields: [{ name: 'name', label: 'Name', value: el.dataset.name, optional: true }],
+    title: 'Rename Wallet', fields: [{ name: 'name', label: 'Name', value: el.dataset.name, optional: true, max: 64 }],
     onSubmit: (v) => api('PUT', '/wallets/' + el.dataset.id, v),
   }),
   'del-wallet': (el) => openDialog({
