@@ -30,12 +30,12 @@ var seedRPCs = []string{
 }
 
 const (
-	openAPI     = "https://openapi.nkn.org/api/v1"
-	nknscanURL  = "https://nknscan.net/nodes"
 	priceURL    = "https://api.coingecko.com/api/v3/simple/price?ids=nkn&vs_currencies=usd&include_24hr_change=true"
 	userAgent   = "nportal/1.0"
 	nknDecimals = 1e8
 )
+
+var openAPI = "https://openapi.nkn.org/api/v1"
 
 var (
 	nodeClient = &http.Client{Timeout: 6 * time.Second}
@@ -120,9 +120,14 @@ type Neighbor struct {
 
 // seedCall tries the seed RPC nodes in turn until one answers.
 func seedCall(ctx context.Context, method string, params any, out any) error {
+	return seedCallFrom(ctx, 0, method, params, out)
+}
+
+// seedCallFrom starts at the i-th seed, to spread many calls over all of them.
+func seedCallFrom(ctx context.Context, i int, method string, params any, out any) error {
 	var last error
-	for _, s := range seedRPCs {
-		if err := rpcCall(ctx, s, method, params, out); err != nil {
+	for k := range seedRPCs {
+		if err := rpcCall(ctx, seedRPCs[(i+k)%len(seedRPCs)], method, params, out); err != nil {
 			last = err
 			continue
 		}
@@ -142,10 +147,13 @@ func fetchBalance(ctx context.Context, endpoints []string, addr string) (int64, 
 			return parseNKN(r.Amount)
 		}
 	}
-	if err = seedCall(ctx, "getbalancebyaddr", map[string]string{"address": addr}, &r); err != nil {
-		return 0, err
+	if err = seedCall(ctx, "getbalancebyaddr", map[string]string{"address": addr}, &r); err == nil {
+		return parseNKN(r.Amount)
 	}
-	return parseNKN(r.Amount)
+	if bal, serr := fetchBalanceNknscan(ctx, addr); serr == nil {
+		return bal, nil
+	}
+	return 0, err
 }
 
 func parseNKN(s string) (int64, error) {
@@ -167,7 +175,15 @@ func getWeb(ctx context.Context, u string) ([]byte, error) {
 	req.Header.Set("Accept", "application/json, text/html")
 	resp, err := webClient.Do(req)
 	if err != nil {
-		return nil, err
+		// These errors can reach the UI: name the site, not the whole URL.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			if ue.Timeout() {
+				return nil, fmt.Errorf("%s timed out", req.URL.Host)
+			}
+			err = ue.Err
+		}
+		return nil, fmt.Errorf("%s: %w", req.URL.Host, err)
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
@@ -175,7 +191,7 @@ func getWeb(ctx context.Context, u string) ([]byte, error) {
 		return nil, err
 	}
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("%s: HTTP %d", u, resp.StatusCode)
+		return nil, fmt.Errorf("%s returned HTTP %d", req.URL.Host, resp.StatusCode)
 	}
 	return b, nil
 }
@@ -209,7 +225,7 @@ var nknscanNodesRe2 = regexp.MustCompile(`Nodes \(estimated\)[^0-9]{0,200}?([0-9
 
 // fetchGlobalNodesNknscan reads the estimated mainnet node count shown on nknscan.net.
 func fetchGlobalNodesNknscan(ctx context.Context) (int, error) {
-	b, err := getWeb(ctx, nknscanURL)
+	b, err := getWeb(ctx, nknscanBase+"/nodes")
 	if err != nil {
 		return 0, err
 	}

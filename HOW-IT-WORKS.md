@@ -11,8 +11,8 @@ nPortal only makes outbound requests. It needs to reach port 30003 (JSON-RPC) on
 | Node status, height, version, relay count | Your node's JSON-RPC (`getnodestate`), spread across the interval, with one retry on timeout | 7 min (`-interval`) |
 | Neighbor list | `getneighbor` on your node | 10 min |
 | Network height and version | NKN mainnet seed RPC nodes | 5 min |
-| Wallet balance | `getbalancebyaddr` (your healthy nodes first, then seed nodes) | 10 min |
-| Mining history | `openapi.nkn.org` (incremental; the first sync goes back up to one year) | 10 min |
+| Wallet balance | `getbalancebyaddr` (your healthy nodes first, then seed nodes, then nknscan.net) | 10 min |
+| Mining history | `openapi.nkn.org` (incremental; the first sync goes back up to one year), falling back to nknscan.net | 10 min |
 | Global node count | nknscan.net, falling back to an estimate from DHT ID density | 15 min |
 | NKN price | CoinGecko | 5 min |
 
@@ -21,6 +21,14 @@ nPortal only makes outbound requests. It needs to reach port 30003 (JSON-RPC) on
 Each NKN coinbase transaction records the public key of the node that mined the block. nPortal reads your wallets' coinbase transactions from `openapi.nkn.org` and matches them to your nodes by each node's `publicKey` (from `getnodestate`). Nothing needs to be linked by hand.
 
 A wallet's new rewards are saved only when the whole fetch succeeds, so a failed fetch never leaves gaps in the history.
+
+### When openapi.nkn.org is down
+
+nPortal tries openapi first on every check. If it fails, the wallet's address page on nknscan.net supplies the rewards, and the signer of each block comes from the public seed nodes (`getheader`), so your own nodes get no extra load. The saved records are the same either way.
+
+nknscan lists 25 transactions per page, and nPortal waits 5 seconds between pages. A routine check needs one page; catching up after a long outage can take a few minutes. One sync reads at most 40 pages (1,000 rewards). If that isn't enough, the wallet page says "older rewards still to load", and the rest is filled in once openapi works again.
+
+nknscan gets part of its data from openapi, so a wide enough outage can affect both. The wallet then shows a warning and keeps its saved history.
 
 ## Node status and alerts
 
@@ -56,7 +64,8 @@ Everything lives in one file, `<data dir>/portal.db`, in WAL mode. The driver is
 ```
 main.go     flags, HTTP server, embedded static UI, basic auth, CSRF guard
 store.go    SQLite schema and queries
-nkn.go      NKN JSON-RPC client and external APIs (openapi, nknscan, CoinGecko)
+nkn.go      NKN JSON-RPC client and external APIs (openapi, CoinGecko)
+nknscan.go  backup source for wallet balance and rewards
 monitor.go  background polling, node status, alert rules
 api.go      JSON API used by the UI
 web/        index.html, app.js, style.css, icons (no build step)

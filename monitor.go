@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"sort"
@@ -80,6 +81,7 @@ type WalletStatus struct {
 	Error     string `json:"error,omitempty"`
 	Syncing   bool   `json:"syncing"`
 	HistoryOK bool   `json:"historyOk"`
+	Partial   bool   `json:"partial,omitempty"` // older rewards missing until openapi works again
 }
 
 // Network is global NKN network information.
@@ -538,13 +540,17 @@ func (m *Monitor) pollWallets(ctx context.Context) {
 
 // PollWallet updates balance and syncs mining history for one wallet.
 func (m *Monitor) PollWallet(ctx context.Context, addr string) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 7*time.Minute) // a long nknscan catch-up is slow on purpose
 	defer cancel()
 	m.mu.Lock()
 	ws := m.wallets[addr]
 	if ws == nil {
 		ws = &WalletStatus{}
 		m.wallets[addr] = ws
+	}
+	if ws.Syncing {
+		m.mu.Unlock()
+		return
 	}
 	ws.Syncing = true
 	m.mu.Unlock()
@@ -563,16 +569,26 @@ func (m *Monitor) PollWallet(ctx context.Context, addr string) {
 	m.mu.RUnlock()
 
 	bal, berr := fetchBalance(ctx, eps, addr)
-	maxPages := 3
-	known := m.store.LatestRewardTx(addr)
-	if known == "" {
-		maxPages = 50 // initial sync: up to 10000 transactions within a year
+	known, knownHeight := m.store.LatestReward(addr)
+	partial := m.store.WalletPartial(addr)
+	if partial {
+		known = "" // read everything again to fill in what nknscan left out
 	}
-	rewards, rerr := fetchRewards(ctx, addr, known, maxPages)
+	// Up to 10000 transactions within a year; stops early at the newest known one.
+	rewards, rerr := fetchRewards(ctx, addr, known, 50)
+	if rerr == nil {
+		partial = false
+	} else if rs, truncated, serr := fetchRewardsNknscan(ctx, addr, knownHeight); serr == nil {
+		log.Printf("wallet history: %v; used nknscan.net instead (%d new rewards)", rerr, len(rs))
+		rewards, rerr = rs, nil
+		partial = partial || truncated
+	} else {
+		rerr = fmt.Errorf("%w; backup source: %v", rerr, serr)
+	}
 	// Only merge complete fetches: a partial page run would leave a gap,
 	// since the next sync stops at the newest known tx.
-	if rerr == nil && len(rewards) > 0 {
-		if err := m.store.InsertRewards(addr, rewards); err != nil {
+	if rerr == nil {
+		if err := m.store.InsertRewards(addr, rewards, partial); err != nil {
 			log.Printf("save rewards: %v", err)
 		}
 	}
@@ -581,16 +597,17 @@ func (m *Monitor) PollWallet(ctx context.Context, addr string) {
 	defer m.mu.Unlock()
 	ws.Syncing = false
 	ws.Error = ""
+	ws.Partial = partial
 	if berr == nil {
 		ws.Balance, ws.Updated = bal, time.Now().Unix()
 	} else {
-		ws.Error = "balance: " + berr.Error()
+		ws.Error = "Balance not updated: " + berr.Error()
 	}
 	if rerr != nil {
 		if ws.Error != "" {
 			ws.Error += "; "
 		}
-		ws.Error += "history: " + rerr.Error()
+		ws.Error += "Mining history not updated: " + rerr.Error()
 	} else {
 		ws.HistoryOK = true
 	}

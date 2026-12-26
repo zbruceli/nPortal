@@ -467,7 +467,7 @@ async function pageWallet(addr) {
       <div class="stat"><div class="k">Mined (30d)</div><div class="v">${nkn(w.rewards30d)} NKN</div><div class="s">${usdOf(w.rewards30d)}</div></div>
       <div class="stat"><div class="k">Blocks Mined (30d)</div><div class="v">${num(w.blocks30d)}</div><div class="s">${d.bySigner.length} node${d.bySigner.length === 1 ? '' : 's'} contributed</div></div>
       <div class="stat"><div class="k">Last Reward</div><div class="v">${w.lastReward ? ago(w.lastReward) : '—'}</div><div class="s">${w.lastReward ? fmtTime(w.lastReward) : ''}</div></div>
-      <div class="stat"><div class="k">Rewards Tracked</div><div class="v">${num(d.total)}</div><div class="s">${w.syncing ? 'syncing history…' : 'stored locally'}</div></div>
+      <div class="stat"><div class="k">Rewards Tracked</div><div class="v">${num(d.total)}</div><div class="s">${w.syncing ? 'syncing history…' : w.partial ? 'older rewards still to load' : 'stored locally'}</div></div>
     </div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Mining Income · Last 30 Days</h2></div><div class="card-b">${barChart(d.daily)}</div></div>

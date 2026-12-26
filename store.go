@@ -64,7 +64,8 @@ CREATE TABLE IF NOT EXISTS nodes (
 CREATE TABLE IF NOT EXISTS wallets (
 	address TEXT PRIMARY KEY,
 	name    TEXT NOT NULL DEFAULT '',
-	added   INTEGER NOT NULL
+	added   INTEGER NOT NULL,
+	partial INTEGER NOT NULL DEFAULT 0 -- 1 = older rewards missing (nknscan page limit)
 );
 CREATE TABLE IF NOT EXISTS rewards (
 	tx     TEXT PRIMARY KEY,
@@ -114,6 +115,11 @@ func OpenStore(dir string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(4)
 	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// Databases from v0.1.0 lack wallets.partial.
+	if _, err := db.Exec(`ALTER TABLE wallets ADD COLUMN partial INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		db.Close()
 		return nil, err
 	}
@@ -272,15 +278,21 @@ func (s *Store) DeleteWallet(addr string) error {
 
 // ---- rewards ----
 
-// LatestRewardTx returns the hash of the newest stored reward of a wallet.
-func (s *Store) LatestRewardTx(addr string) string {
-	var tx string
-	s.db.QueryRow(`SELECT tx FROM rewards WHERE wallet = ? ORDER BY height DESC LIMIT 1`, addr).Scan(&tx)
-	return tx
+// LatestReward returns the hash and height of the newest stored reward of a wallet.
+func (s *Store) LatestReward(addr string) (tx string, height int64) {
+	s.db.QueryRow(`SELECT tx, height FROM rewards WHERE wallet = ? ORDER BY height DESC LIMIT 1`, addr).Scan(&tx, &height)
+	return tx, height
 }
 
-// InsertRewards stores newly fetched rewards (duplicates are ignored).
-func (s *Store) InsertRewards(addr string, rs []Reward) error {
+// WalletPartial reports whether older rewards of a wallet are known to be missing.
+func (s *Store) WalletPartial(addr string) (partial bool) {
+	s.db.QueryRow(`SELECT partial FROM wallets WHERE address = ?`, addr).Scan(&partial)
+	return partial
+}
+
+// InsertRewards stores newly fetched rewards (duplicates are ignored) and
+// whether older ones are still missing.
+func (s *Store) InsertRewards(addr string, rs []Reward, partial bool) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -298,6 +310,9 @@ func (s *Store) InsertRewards(addr string, rs []Reward) error {
 		if _, err := st.Exec(r.Tx, addr, r.Height, r.Time, r.Amount, r.Signer); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.Exec(`UPDATE wallets SET partial = ? WHERE address = ? AND partial <> ?`, partial, addr, partial); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
